@@ -160,11 +160,18 @@ pub(super) fn select(tags: &[u32]) -> Vec<u8> {
     packet
 }
 
-pub(super) fn batches(tags: &[u32], building: bool, command: &[u8]) -> Vec<Vec<u8>> {
+pub(super) fn batches(
+    tags: &[u32],
+    building: bool,
+    reselect: bool,
+    command: &[u8],
+) -> Vec<Vec<u8>> {
     let width = if building { 1 } else { 12 };
-    let mut packets = vec![command.to_vec()];
-    for group in tags.chunks(width).skip(1) {
-        packets.push(select(group));
+    let mut packets = Vec::new();
+    for (index, group) in tags.chunks(width).enumerate() {
+        if reselect || index != 0 {
+            packets.push(select(group));
+        }
         packets.push(command.to_vec());
     }
     if tags.len() > width {
@@ -311,9 +318,13 @@ mod tests {
             for buildings in [false, true] {
                 let width = if buildings { 1 } else { 12 };
                 let primary = &tags[..width.min(n)];
-                let mut group = primary.to_vec();
+                let mut group = if buildings {
+                    primary.to_vec()
+                } else {
+                    vec![999]
+                };
                 let mut ordered: Vec<u32> = Vec::new();
-                for p in batches(&tags[..n], buildings, &[0x60, 17]) {
+                for p in batches(&tags[..n], buildings, !buildings, &[0x60, 17]) {
                     if p[0] == 0x63 {
                         assert!(usize::from(p[1]) <= width);
                         group = p[2..]

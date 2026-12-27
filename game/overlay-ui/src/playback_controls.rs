@@ -1038,6 +1038,26 @@ fn small_label() -> text::TextSpec {
     text::column_label().with_color(theme::TEXT_SECONDARY)
 }
 
+/// The split console has no full-size timer slot. Paint directly on the map so clicks and
+/// drags through the time display still reach the game.
+pub fn draw_game_clock(ui: &Ui, seconds: u64) {
+    let screen = ui.ctx().viewport_rect();
+    let size = (screen.height() / 48.0).clamp(16.0, 22.0);
+    let time = text::body(size, BodyWeight::Medium)
+        .tabular()
+        .with_color(Color32::WHITE)
+        .galley(ui, &clock_text(seconds));
+    let center = screen.center_top() + vec2(0.0, size * 0.95);
+    let rect = Rect::from_center_size(center, vec2(time.size().x + size, size * 1.45));
+    ui.painter()
+        .rect_filled(rect, 4.0, Color32::from_black_alpha(175));
+    ui.painter().galley(
+        center - text::ink_bounds(&time).center().to_vec2(),
+        time,
+        Color32::WHITE,
+    );
+}
+
 /// Seconds as a game clock reads them, growing an hours field only once there is one.
 fn clock_text(seconds: u64) -> String {
     let minutes = seconds / 60;

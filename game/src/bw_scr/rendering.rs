@@ -17,6 +17,17 @@ use super::{
 };
 
 impl BwScr {
+    pub(super) unsafe fn map_view(&self) -> draw_overlay::MapView {
+        unsafe {
+            draw_overlay::MapView {
+                left: self.screen_x.resolve(),
+                top: self.screen_y.resolve(),
+                width: self.game_screen_width_bwpx.resolve(),
+                height: self.game_screen_height_bwpx.resolve(),
+            }
+        }
+    }
+
     /// Reads the bottom rows of the scenario's terrain as it is loaded, from under any creep
     /// already spread over it. The game's classic palette provides a color for each base tile in
     /// either graphics mode without sampling a frame or any of its sprites.
@@ -411,12 +422,7 @@ impl BwScr {
                                     stat_txt: self.stat_txt,
                                     alliance_rules,
                                     pause_control,
-                                    map_view: draw_overlay::MapView {
-                                        left: self.screen_x.resolve(),
-                                        top: self.screen_y.resolve(),
-                                        width: self.game_screen_width_bwpx.resolve(),
-                                        height: self.game_screen_height_bwpx.resolve(),
-                                    },
+                                    map_view: self.map_view(),
                                     map_size: (
                                         self.map_width_pixels.resolve(),
                                         self.map_height_pixels.resolve(),

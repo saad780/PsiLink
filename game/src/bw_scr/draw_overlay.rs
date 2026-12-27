@@ -1023,6 +1023,9 @@ impl OverlayState {
                 // steal a click from a modal of ours.
                 self.shell.update_held_keys(letter_key_is_down);
                 frame_output = self.shell.frame(&ctx, &host_frame, &mut views);
+                if split_console.is_some() && bw.is_hd && options_view.game_timer_on {
+                    playback_controls::draw_game_clock(ui, host_frame.game_seconds);
+                }
                 if self.shell.top_modal().is_none()
                     && let Some(area) = self.rally.draw_workers(ui, bw)
                 {
@@ -1758,11 +1761,18 @@ impl OverlayState {
             // them opened is already up. The shell has to know before deciding where the input
             // goes, or a key pressed right after the menu's own goes to SC:R's hidden menu instead
             // of the overlay's.
-            if hotkey_presses::activates_waiting_presses(msg)
-                && self.sync_native_dialogs(first_dialog)
-            {
-                self.capture = self.shell.capture();
+            if hotkey_presses::activates_waiting_presses(msg) {
+                self.rally.before_input(self.screen_size.0 as f32);
+                if self.sync_native_dialogs(first_dialog) {
+                    self.capture = self.shell.capture();
+                }
             }
+            let press_pointer = |pos: Pos2| {
+                super::split_hud::press_pointer([
+                    pos.x / self.screen_size.0.max(1) as f32,
+                    pos.y / self.screen_size.1.max(1) as f32,
+                ])
+            };
             // A fresh Alt press, not a repeat of a held one, starts a new chord.
             let fresh_alt = matches!(msg, WM_KEYDOWN | WM_SYSKEYDOWN)
                 && wparam as i32 == VK_MENU
@@ -1807,16 +1817,24 @@ impl OverlayState {
                     self.events.push(Event::PointerMoved(pos));
                     None
                 }
+                WM_MBUTTONDOWN | WM_MBUTTONDBLCLK => {
+                    press_pointer(
+                        self.window_pos_to_egui(lparam as i16 as i32, (lparam >> 16) as i16 as i32),
+                    );
+                    None
+                }
                 WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_LBUTTONUP | WM_RBUTTONDOWN
-                | WM_RBUTTONUP => {
+                | WM_RBUTTONDBLCLK | WM_RBUTTONUP => {
                     let (button, button_idx) = match msg {
                         WM_LBUTTONUP | WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => {
                             (PointerButton::Primary, 0)
                         }
-                        WM_RBUTTONUP | WM_RBUTTONDOWN => (PointerButton::Secondary, 1),
+                        WM_RBUTTONUP | WM_RBUTTONDOWN | WM_RBUTTONDBLCLK => {
+                            (PointerButton::Secondary, 1)
+                        }
                         _ => return None,
                     };
-                    let pressed = matches!(msg, WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN);
+                    let pressed = !matches!(msg, WM_LBUTTONUP | WM_RBUTTONUP);
                     let x = lparam as i16;
                     let y = (lparam >> 16) as i16;
                     let pos = self.window_pos_to_egui(x as i32, y as i32);
@@ -1837,7 +1855,8 @@ impl OverlayState {
                             self.bw_mouse_down[button_idx]
                         };
                         self.bw_mouse_down[button_idx] = pressed && deliver;
-                        if deliver && button == PointerButton::Primary {
+                        let console = deliver && pressed && press_pointer(pos);
+                        if deliver && !console && button == PointerButton::Primary {
                             self.rally
                                 .pointer(pos, pressed, current_egui_modifiers().shift);
                         }
@@ -1993,7 +2012,8 @@ impl OverlayState {
                 }
                 // BW forgets every held key when its window loses focus, so a release that comes
                 // after is one it no longer expects.
-                WM_KILLFOCUS => {
+                WM_KILLFOCUS | WM_CANCELMODE => {
+                    self.rally.cancel_drag();
                     self.bw_keys_down = [false; 256];
                     None
                 }

@@ -392,6 +392,12 @@ unsafe extern "system" fn wnd_proc_scr(
             };
             WND_PROC_DEPTH.set(depth);
             let ret = orig_wnd_proc(window, msg, wparam, lparam);
+            if matches!(
+                msg,
+                WM_LBUTTONUP | WM_RBUTTONUP | WM_MBUTTONUP | WM_KILLFOCUS | WM_CANCELMODE
+            ) {
+                crate::bw_scr::split_hud::release_pointer();
+            }
             WND_PROC_DEPTH.set(depth - 1);
             if point.is_some() {
                 DISPATCHED_MOUSE_POINT.set(outer);
@@ -618,6 +624,23 @@ fn is_wide_clamp(width: i32, height: i32, limited: i32) -> bool {
     height > 0 && i64::from(width) > hd + 2 && (i64::from(limited) - hd).abs() <= 2
 }
 
+/// A map drag can confine the pointer to just the visible rows of the native HD surface.
+/// On a wide display those rows fill the whole window. Leave smaller control-specific clips
+/// and the centered 853 × 480 mouse scaling box intact.
+fn wide_view_clip(area: &RECT, requested: &RECT, view_height: f32) -> bool {
+    let height = area.bottom - area.top;
+    let rows = requested.bottom - requested.top;
+    requested.top == area.top
+        && (rows == height
+            || (view_height < 1.0 && (rows as f32 - height as f32 * view_height).abs() <= 2.0))
+        && ((requested.left - area.left) - (area.right - requested.right)).abs() <= 1
+        && is_wide_clamp(
+            area.right - area.left,
+            height,
+            requested.right - requested.left,
+        )
+}
+
 /// Drops mouse confinement while the game has to [`stay_in_background`], so a game window that
 /// isn't in front can't trap the cursor, including confinement SC:R applies from inside SB code
 /// that runs its window procedure with the hooks disabled. Releasing the confinement always goes
@@ -638,14 +661,11 @@ fn clip_cursor(rect: *const RECT, orig: unsafe extern "C" fn(*const RECT) -> i32
         let full = game_window_handle()
             .and_then(window_client_screen_rect)
             .filter(|area| {
-                requested.top == area.top
-                    && requested.bottom == area.bottom
-                    && ((requested.left - area.left) - (area.right - requested.right)).abs() <= 1
-                    && is_wide_clamp(
-                        area.right - area.left,
-                        area.bottom - area.top,
-                        requested.right - requested.left,
-                    )
+                wide_view_clip(
+                    area,
+                    requested,
+                    crate::bw_scr::split_hud::current_view_height(),
+                )
             });
         let result = orig(full.as_ref().unwrap_or(requested));
         let mut after: POINT = mem::zeroed();
@@ -1522,7 +1542,29 @@ pub fn restore_saved_window_pos() {
 mod test {
     use winapi::shared::windef::RECT;
 
-    use super::{is_wide_clamp, point_inside};
+    use super::{is_wide_clamp, point_inside, wide_view_clip};
+
+    #[test]
+    fn dragging_can_reach_both_edges_of_the_displayed_map() {
+        let area = RECT {
+            left: -3440,
+            top: 20,
+            right: 0,
+            bottom: 1460,
+        };
+        let mut clip = RECT {
+            left: -3000,
+            right: -440,
+            ..area
+        };
+        let height = 2560.0 / 3440.0;
+        assert!(wide_view_clip(&area, &clip, height));
+        clip.bottom = 1092;
+        assert!(wide_view_clip(&area, &clip, height));
+        assert!(!wide_view_clip(&area, &clip, 1.0));
+        clip.bottom = 500;
+        assert!(!wide_view_clip(&area, &clip, height));
+    }
 
     #[test]
     fn only_the_native_hd_limit_is_widened() {

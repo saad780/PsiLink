@@ -572,7 +572,7 @@ impl Default for OptionsView {
             pillarbox_on: false,
             show_fps: false,
 
-            game_timer_on: false,
+            game_timer_on: true,
             color_cycling_on: true,
             unit_portraits: UnitPortraits::Disabled,
             show_latency: false,
@@ -864,7 +864,7 @@ impl SettingChange {
             SettingChange::ShadowStackingOn(true),
             SettingChange::PillarboxOn(true),
             SettingChange::ShowFps(true),
-            SettingChange::GameTimerOn(true),
+            SettingChange::GameTimerOn(false),
             SettingChange::ColorCyclingOn(false),
             SettingChange::UnitPortraits(UnitPortraits::Animated),
             SettingChange::ShowLatency(true),

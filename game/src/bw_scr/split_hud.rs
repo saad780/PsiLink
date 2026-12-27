@@ -1088,6 +1088,12 @@ pub unsafe fn status_art(
     }
 }
 
+/// The console art pass draws two text runs, the APM count (up to four digits) and the
+/// clock (at least MM:SS). Each glyph is a quad. The overlay supplies the split HUD clock.
+fn is_clock_text(shader: u32, vertices: usize) -> bool {
+    shader == 6 && vertices >= 5 * 4
+}
+
 /// Moves every console draw queued this frame to where it's shown. With the console's own art,
 /// art that runs under more than one piece is drawn once for each, clipped to the piece, and art
 /// under none of them isn't drawn. With a race's art, the console's art is replaced by the race's
@@ -1116,7 +1122,14 @@ pub unsafe fn transform_draws(
                         None => continue,
                     },
                     Origin::Art => {
-                        art.push(index);
+                        if is_clock_text(
+                            (*command).shader_id,
+                            (*command).used_vertex_count as usize,
+                        ) {
+                            hide_draw(command, vertex_buf);
+                        } else {
+                            art.push(index);
+                        }
                         continue;
                     }
                 };
@@ -1599,6 +1612,7 @@ pub unsafe fn fit_hud(
 /// What the cursor mapping knows of the screen, as of the last frame drawn.
 struct CursorMap {
     layout: Option<Layout>,
+    held: Option<Drag>,
     height: f32,
     menu: bool,
     scaled: bool,
@@ -1610,12 +1624,23 @@ struct CursorMap {
 static CURSOR_MAP: Mutex<Option<CursorMap>> = Mutex::new(None);
 /// Whether the position SC:R last read was moved into the console.
 static MOVED: AtomicBool = AtomicBool::new(false);
-/// Whether the cursor was over the console's clickable parts when SC:R last read it.
-static OVER_PIECE: AtomicBool = AtomicBool::new(false);
-/// What a held mouse button is bound to: 0 for nothing held, 1 for the game view, 2 + the element
-/// for an element, and 2 + `ELEMENTS` for a race's art outside its windows. A drag stays with
-/// whatever its button went down on.
-static HELD: AtomicU8 = AtomicU8::new(0);
+/// The destination of a press delivered to BW. Windows can already report the button
+/// released while the queued moves and release for that same drag are still being handled.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Drag {
+    Map,
+    Console(Hit),
+}
+
+impl Drag {
+    fn hit(self) -> Option<Hit> {
+        match self {
+            Self::Map => None,
+            Self::Console(hit) => Some(hit),
+        }
+    }
+}
+
 /// The element the cursor was last moved into, for the tooltip it brings up.
 static LAST_ELEMENT: AtomicU8 = AtomicU8::new(u8::MAX);
 /// Translation from a software cursor's native hotspot to its displayed position
@@ -1656,10 +1681,13 @@ pub fn set_cursor_layout(
             }
         });
     let split = layout.is_some();
+    let mut cursor = CURSOR_MAP.lock();
+    let held = cursor.as_ref().filter(|_| split).and_then(|m| m.held);
     let map = window
         .filter(|_| split || height < 1.0)
         .map(|window| CursorMap {
             layout,
+            held,
             window,
             height,
             menu,
@@ -1668,10 +1696,8 @@ pub fn set_cursor_layout(
     ACTIVE.store(split && map.is_some(), Ordering::Relaxed);
     if !split || map.is_none() {
         MOVED.store(false, Ordering::Relaxed);
-        OVER_PIECE.store(false, Ordering::Relaxed);
-        HELD.store(0, Ordering::Relaxed);
     }
-    *CURSOR_MAP.lock() = map;
+    *cursor = map;
 }
 
 /// The layout the console was last split by, while it is split.
@@ -1692,22 +1718,32 @@ pub fn cursor_in_console() -> bool {
     MOVED.load(Ordering::Relaxed)
 }
 
-/// Whether the cursor is over the console as shown, which the console's hit test answers with.
-pub fn cursor_over_piece() -> bool {
-    OVER_PIECE.load(Ordering::Relaxed)
+/// Bind a drag to its starting piece or the map, including its final button-up. The
+/// overlay's coordinates span the displayed window, while the layout is in texture space.
+pub fn press_pointer([x, y]: [f32; 2]) -> bool {
+    let mut cursor = CURSOR_MAP.lock();
+    let Some(map) = cursor.as_mut() else {
+        return false;
+    };
+    let Some(layout) = map.layout.as_ref() else {
+        return false;
+    };
+    let hit = layout.hit_at([x, 1.0 - y * layout.view_height]);
+    map.held = Some(hit.map_or(Drag::Map, Drag::Console));
+    MOVED.store(hit.is_some(), Ordering::Relaxed);
+    hit.is_some()
+}
+
+pub fn release_pointer() {
+    if let Some(map) = CURSOR_MAP.lock().as_mut() {
+        map.held = None;
+    }
 }
 
 /// The element the cursor was last moved into, which its tooltip is shown by.
 pub fn tooltip_element() -> Option<usize> {
     let element = usize::from(LAST_ELEMENT.load(Ordering::Relaxed));
     (element < ELEMENTS).then_some(element)
-}
-
-fn mouse_held() -> bool {
-    use winapi::um::winuser::{GetAsyncKeyState, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON};
-    [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON]
-        .iter()
-        .any(|&key| unsafe { GetAsyncKeyState(key) } as u16 & 0x8000 != 0)
 }
 
 /// Translate a position on the display to native dialog coordinates. Over the game
@@ -1722,8 +1758,8 @@ pub fn map_cursor(x: &mut i32, y: &mut i32) {
     if w <= 0.0 || h <= 0.0 {
         return;
     }
-    let (w, h, left, top) = if map.scaled && map.height < 1.0 {
-        let size = (480.0_f32 * 16.0 / 9.0).round();
+    let (w, h, left, top) = if map.scaled {
+        let size = (480.0 * (w / h).min(16.0 / 9.0)).round().max(1.0);
         (
             size,
             480.0,
@@ -1735,28 +1771,9 @@ pub fn map_cursor(x: &mut i32, y: &mut i32) {
     };
     let at = [(*x - left) as f32 / w, 1.0 - (*y - top) as f32 / h];
     let view = [at[0], 1.0 - (1.0 - at[1]) * map.height];
-    let under = map.layout.as_ref().and_then(|layout| layout.hit_at(view));
-    OVER_PIECE.store(under.is_some(), Ordering::Relaxed);
-    let bound = |hit: Option<Hit>| match hit {
-        None => 1,
-        Some(Hit::Element(element)) => 2 + element as u8,
-        Some(Hit::Art) => 2 + ELEMENTS as u8,
-    };
-    let hit = if mouse_held() {
-        match HELD.load(Ordering::Relaxed) {
-            0 => {
-                HELD.store(bound(under), Ordering::Relaxed);
-                under
-            }
-            1 => None,
-            held => match usize::from(held - 2) {
-                ELEMENTS => Some(Hit::Art),
-                element => Some(Hit::Element(element)),
-            },
-        }
-    } else {
-        HELD.store(0, Ordering::Relaxed);
-        under
+    let hit = match map.held {
+        Some(drag) => drag.hit(),
+        None => map.layout.as_ref().and_then(|layout| layout.hit_at(view)),
     };
     MOVED.store(hit.is_some(), Ordering::Relaxed);
     if let Some(Hit::Element(element)) = hit {
@@ -1767,7 +1784,11 @@ pub fn map_cursor(x: &mut i32, y: &mut i32) {
     } else if map.height < 1.0 && map.menu {
         [(at[0] - 0.5) / map.height + 0.5, at[1]]
     } else if map.height < 1.0 {
-        if at[1] <= 1.01 / h { at } else { view }
+        if map.held.is_none() && at[1] <= 1.01 / h {
+            at
+        } else {
+            view
+        }
     } else {
         *CURSOR_SHIFT.lock() = [0.0, 0.0];
         return;
@@ -1813,6 +1834,46 @@ pub fn holds_back_pointer(dialog_name: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn split_clock_leaves_the_apm_count_and_console_art_alone() {
+        for digits in 1..=4 {
+            assert!(!is_clock_text(6, digits * 4));
+        }
+        for glyphs in [5, 7, 8] {
+            assert!(is_clock_text(6, glyphs * 4));
+            assert!(!is_clock_text(0, glyphs * 4));
+        }
+    }
+
+    #[test]
+    fn a_map_drag_stays_on_the_map_through_release_over_the_console() {
+        for scaled in [false, true] {
+            let mut layout = layout(Race::Protoss, 70, 853.0, &areas(), None).unwrap();
+            layout.fit_to_view(0.5);
+            *CURSOR_MAP.lock() = Some(CursorMap {
+                layout: Some(layout),
+                window: [0, 0, 3200, 900],
+                height: 0.5,
+                menu: false,
+                scaled,
+                held: None,
+            });
+            assert!(!press_pointer([0.5, 0.4]));
+            let (mut x, mut y) = if scaled { (2010, 684) } else { (3140, 890) };
+            map_cursor(&mut x, &mut y);
+            assert_eq!((x, y), if scaled { (2010, 447) } else { (2370, 445) });
+            assert!(!cursor_in_console());
+            release_pointer();
+            assert!(press_pointer([0.98, 0.99]));
+            map_cursor(&mut x, &mut y);
+            assert!(cursor_in_console());
+            release_pointer();
+            *CURSOR_MAP.lock() = None;
+            MOVED.store(false, Ordering::Relaxed);
+            LAST_ELEMENT.store(u8::MAX, Ordering::Relaxed);
+        }
+    }
 
     fn rect(left: i16, top: i16, right: i16, bottom: i16) -> bw::Rect {
         bw::Rect {

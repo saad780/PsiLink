@@ -61,6 +61,15 @@ async function editGameFile(changes: Record<string, unknown>) {
 }
 
 describe('ScrSettingsManager', () => {
+  test.each([
+    [{}, true],
+    [{ gameTimerOn: false }, false],
+  ] as const)('writes the default clock or the saved choice for %o', async (settings, enabled) => {
+    const manager = await createManager(settings)
+    await manager.writeGameSettingsFile()
+    expect(JSON.parse(await readFile(gamePath, 'utf8')).GameTimer).toBe(enabled)
+  })
+
   test('copying from Battle.net replaces only the settings its file holds usable values for', async () => {
     const manager = await createManager(
       { mouseSensitivityOn: true, mouseSensitivity: 15, mouseScrollSpeed: 1, soundVolume: 20 },

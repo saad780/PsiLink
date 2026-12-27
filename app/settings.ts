@@ -13,7 +13,7 @@ import {
   SCR_GAMMA_MAX,
   SCR_GAMMA_MIN,
 } from '../common/settings/blizz-settings'
-import { DEFAULT_LOCAL_SETTINGS } from '../common/settings/default-settings'
+import { DEFAULT_LOCAL_SETTINGS, DEFAULT_SCR_SETTINGS } from '../common/settings/default-settings'
 import {
   BlizzardScrSettings,
   BlizzardScrSettingsCopy,
@@ -849,6 +849,7 @@ export class ScrSettingsManager extends SettingsManager<ScrSettings> {
     this.changedSinceGameFileWritten = {}
     const merged = applyLaunchOverrides(
       {
+        GameTimer: DEFAULT_SCR_SETTINGS.gameTimerOn,
         ...this.blizzardSettings,
         ...fromSbToBlizzard(this.settings),
         /**

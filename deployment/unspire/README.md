@@ -29,7 +29,8 @@ On an ultrawide monitor, use **HD** graphics and leave **Pillarbox (4:3 aspect r
 | --- | --- |
 | Wider view | In HD, start at 1.5× width on a 16:9 screen. Ultrawide screens start farther out, up to 2×. At the width limit, or when the host disables wider view, you see less of the map vertically. Scroll down over the map to zoom out to 2× or up to return to 1×. The F10 readout shows the measured width. Small maps limit the maximum. |
 | F10 → Split console | Your race's console split into three pieces along the bottom: the minimap on the left, the status panel, portrait and APM count in the middle, and the command card on the right. The map runs between and behind them. They show SC:R's own console art, scaled down; turn on **Race art** to frame them in Unspire's own art for your race instead. On by default at 70%. Adjust it from 50% to 100% or turn it off; the choices are kept for later games. HD graphics only. |
-| Drag over units | Select up to the lobby limit. Mobile units take priority in mixed boxes. |
+| F10 → Options → Gameplay → Game timer | Show elapsed match time. With the split console, the clock appears at the top center of the map. You can click or drag through it. |
+| Drag over units | Select up to the lobby limit across the full width of the map view. Mobile units take priority in mixed boxes. |
 | Double-click a unit | Select your matching units on screen, up to the lobby limit of 12–48. |
 | Double-click a building | With **Multiple buildings** enabled, select your matching buildings on screen up to the lobby limit. Double-click any Hatchery, Lair or Hive to select all three types together. |
 | Drag over buildings | Select several buildings. The primary building supplies the command card. |

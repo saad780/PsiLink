@@ -6,9 +6,9 @@ mod plan;
 mod production;
 mod workers;
 use self::plan::*;
-use super::draw_overlay::{BwVars, GROUP_DOUBLE_PRESS, player_portrait};
+use super::draw_overlay::{BwVars, GROUP_DOUBLE_PRESS, MapView, player_portrait};
 use super::split_hud::{self, Layout};
-use crate::bw::{self, commands::id};
+use crate::bw::{self, Bw, commands::id};
 use bw_dat::{Unit, UnitArray, unit};
 use egui::{Color32, Modifiers, Pos2, Rect, pos2};
 use overlay_ui::observer::{SelectedUnitClick, render_player_selection};
@@ -23,6 +23,7 @@ struct Selection {
     tags: Vec<u32>,
     player: u8,
     buildings: bool,
+    recalled: bool,
     enabled: u32,
     production: production::Production,
 }
@@ -70,6 +71,9 @@ fn available(unit: Unit, player: u8) -> bool {
     unit.player() == player
         && !unit.is_dying()
         && !unit.is_hidden()
+        // Ammunition in flight is on the active list alongside the units that launched it.
+        && !matches!(unit.id(), unit::INTERCEPTOR | unit::SCARAB | unit::NUCLEAR_MISSILE)
+        && !unit.id().is_subunit()
         && (unit.id().is_building() || unsafe { super::can_be_group_selected(*unit) })
 }
 
@@ -80,14 +84,14 @@ fn resolve(array: UnitArray, tag: u32, player: u8) -> Option<Unit> {
 }
 
 impl Selection {
+    fn primary_size(&self) -> usize {
+        if self.buildings { 1 } else { 12 }
+    }
+
     /// Install a nonempty, validated selection. Sending the primary batch calls back into
     /// `expand`, so release the lock first and store any extra units after the send.
     fn install(self, array: UnitArray) {
-        let n = if self.buildings {
-            1
-        } else {
-            self.tags.len().min(12)
-        };
+        let n = self.tags.len().min(self.primary_size());
         let primary: Vec<_> = self.tags[..n]
             .iter()
             .filter_map(|&t| resolve(array, t, self.player))
@@ -97,10 +101,12 @@ impl Selection {
         let command = select(&self.tags[..n]);
         *ACTIVE.lock() = None;
         unsafe {
-            game.engine_select(&primary);
+            // A player's selection must be tracked through rollback, even when a hotkey
+            // or an extended drag made it. Send the full primary batch on the wire.
+            (game.selection.select_units)(primary.len(), primary.as_ptr(), 0, 0);
             (game.send_command)(command.as_ptr(), command.len());
         }
-        if self.tags.len() > n {
+        if self.tags.len() > n || (self.recalled && !self.buildings) {
             *ACTIVE.lock() = Some(self);
         }
     }
@@ -116,11 +122,10 @@ pub(super) fn additional_selection(array: Option<UnitArray>, player: u8) -> Vec<
     if selection.player != player {
         return Vec::new();
     }
-    let primary = if selection.buildings { 1 } else { 12 };
     selection
         .tags
         .iter()
-        .skip(primary)
+        .skip(selection.primary_size())
         .filter_map(|&tag| resolve(array, tag, player))
         .collect()
 }
@@ -159,11 +164,32 @@ pub(super) fn expand(command: &[u8]) -> Option<Vec<Vec<u8>>> {
         | id::TARGETED_ORDER_EXTENDED
         | id::UNIT_MORPH
         | 0x1a
+        | 0x1b
+        | 0x1c
         | 0x2b => (),
         _ => return None,
     }
-    let array = unsafe { bw::get_bw().unit_array()? };
-    resolve(array, *selection.tags.first()?, selection.player)?;
+    let game = bw::get_bw();
+    let array = unsafe { game.unit_array()? };
+    let simulated = unsafe { game.rollback_simulated_selection() };
+    selection_orders(
+        selection,
+        array,
+        command,
+        simulated.iter().map(|u| u.unit()),
+    )
+}
+
+fn selection_orders(
+    selection: &Selection,
+    array: UnitArray,
+    command: &[u8],
+    simulated: impl Iterator<Item = *mut bw::Unit>,
+) -> Option<Vec<Vec<u8>>> {
+    let op = *command.first()?;
+    if selection.buildings {
+        resolve(array, *selection.tags.first()?, selection.player)?;
+    }
     let units = selection.tags.iter().copied().filter_map(|tag| {
         let u = resolve(array, tag, selection.player)?;
         (u.id().is_building() == selection.buildings).then_some((tag, u))
@@ -172,7 +198,15 @@ pub(super) fn expand(command: &[u8]) -> Option<Vec<Vec<u8>>> {
     let tags: Vec<_> = units
         .map(|(tag, u)| (op != id::UNIT_MORPH || u.id() == unit::LARVA).then_some(tag))
         .collect::<Option<_>>()?;
-    Some(batches(&tags, selection.buildings, command))
+    // Selection circles update before the simulation. Only resend the primary batch
+    // when it differs, so repeated clicks on a synchronized group cost one order each.
+    let reselect = !selection.buildings
+        && !tags
+            .iter()
+            .take(12)
+            .filter_map(|&tag| array.get_by_unique_id(tag).map(|u| *u))
+            .eq(simulated);
+    Some(batches(&tags, selection.buildings, reselect, command))
 }
 
 /// An upgrade can change the available commands without changing which bases are
@@ -210,6 +244,16 @@ mod double_click_tests {
             let mut controls = Controls {
                 enabled,
                 can_use_keys: true,
+                projection: Some(Projection {
+                    view: MapView {
+                        left: 0,
+                        top: 0,
+                        width: 853,
+                        height: 480,
+                    },
+                    width: 1600.0,
+                    wide: false,
+                }),
                 ..Controls::default()
             };
             for _ in 0..2 {
@@ -277,6 +321,28 @@ mod double_click_tests {
     }
 }
 
+/// A drag can scroll the view between its endpoints. Project each corner through the
+/// camera that displayed it, using the full displayed width even on ultrawide monitors.
+#[derive(Clone, Copy)]
+struct Projection {
+    view: MapView,
+    width: f32,
+    wide: bool,
+}
+
+impl Projection {
+    fn map_point(self, pos: Pos2) -> Pos2 {
+        let units = self.view.width as f32 / self.width.max(1.0);
+        pos2(self.view.left as f32, self.view.top as f32) + pos.to_vec2() * units
+    }
+}
+
+struct DragStart {
+    screen: Pos2,
+    map: Pos2,
+    saved: Vec<u32>,
+}
+
 enum Action {
     Portrait(u32, SelectedUnitClick),
     Army,
@@ -295,7 +361,8 @@ pub(super) struct Controls {
     can_use_keys: bool,
     camera: CameraZoom,
     zoom_notice: Option<Instant>,
-    start: Option<(Pos2, Vec<u32>)>,
+    projection: Option<Projection>,
+    start: Option<DragStart>,
     building_click: Option<BuildingClick>,
     show_controls: bool,
     /// Whether the console is split into scaled-down pieces, their size in percent, and whether
@@ -343,26 +410,42 @@ impl Controls {
     }
 
     pub(super) fn pointer(&mut self, pos: Pos2, pressed: bool, shift: bool) {
-        if !self.can_use_keys || self.enabled & (LIMIT | BUILDINGS) == 0 {
+        let Some(projection) = self.projection else {
+            return;
+        };
+        if !self.can_use_keys || (!projection.wide && self.enabled & (LIMIT | BUILDINGS) == 0) {
             return;
         }
+        let map = projection.map_point(pos);
         if pressed {
             let saved = ACTIVE
                 .lock()
                 .as_ref()
                 .map(|s| s.tags.clone())
                 .unwrap_or_default();
-            self.start = Some((pos, saved));
-        } else if let Some((start, saved)) = self.start.take() {
-            if start.distance(pos) > 5.0 {
-                self.pending
-                    .push(Action::Box(Rect::from_two_pos(start, pos), shift, saved));
+            self.start = Some(DragStart {
+                screen: pos,
+                map,
+                saved,
+            });
+        } else if let Some(start) = self.start.take() {
+            if start.screen.distance(pos) > 5.0 {
+                self.pending.push(Action::Box(
+                    Rect::from_two_pos(start.map, map),
+                    shift,
+                    start.saved,
+                ));
             } else if !shift {
                 self.pending.push(Action::SameType(pos, Instant::now()));
             } else {
                 self.building_click = None;
             }
         }
+    }
+
+    pub(super) fn cancel_drag(&mut self) {
+        self.start = None;
+        self.building_click = None;
     }
 
     pub(super) fn wheel(&mut self, delta: i16) -> bool {
@@ -410,8 +493,7 @@ impl Controls {
         }
     }
 
-    fn install(&self, tags: &[u32], bw: &BwVars, array: UnitArray) {
-        let player = bw.local_player_id;
+    fn install(&self, tags: &[u32], player: u8, array: UnitArray, recalled: bool) {
         let mut tags: Vec<_> = tags
             .iter()
             .copied()
@@ -433,6 +515,7 @@ impl Controls {
             tags,
             player,
             buildings,
+            recalled,
             enabled: self.enabled,
             ..Selection::default()
         }
@@ -470,9 +553,14 @@ impl Controls {
         }
         self.can_use_keys = accepts_input;
         if !accepts_input {
-            self.start = None;
-            self.building_click = None;
+            self.cancel_drag();
+            self.pending.clear();
         }
+        self.projection = Some(Projection {
+            view: bw.map_view,
+            width,
+            wide: bw.view_height < 1.0,
+        });
         self.camera.fit_window(bw.view_height);
         self.zoom(bw);
         let Some(array) = bw.units else {
@@ -482,25 +570,61 @@ impl Controls {
         if self.enabled & IDLE != 0 {
             self.workers.update(bw, array);
         }
-        let mut current: Vec<_> = bw
-            .client_selection
+        self.apply_selection(player, array, &bw.client_selection, bw.map_view, width);
+    }
+
+    /// BW dispatches orders between draws. Apply earlier mouse releases and group keys in
+    /// message order so that even a click in the same frame uses the recalled selection.
+    pub(super) fn before_input(&mut self, width: f32) {
+        if self.pending.is_empty() || !self.can_use_keys {
+            return;
+        }
+        let game = bw::get_bw();
+        unsafe {
+            let player = game.local_unique_player_id.resolve() as u8;
+            if player < 8
+                && let Some(array) = game.unit_array()
+            {
+                self.apply_selection(
+                    player,
+                    array,
+                    &game.client_selection(),
+                    game.map_view(),
+                    width,
+                );
+            }
+        }
+    }
+
+    fn apply_selection(
+        &mut self,
+        player: u8,
+        array: UnitArray,
+        client: &[Option<Unit>; 12],
+        view: MapView,
+        width: f32,
+    ) {
+        let mut current: Vec<_> = client
             .iter()
             .flatten()
             .copied()
             .filter(|&u| available(u, player))
             .map(|u| array.to_unique_id(u))
             .collect();
-        let extended = ACTIVE.lock().as_ref().map(|s| s.tags.clone());
-        if let Some(mut tags) = extended {
+        let extended = ACTIVE.lock().as_ref().map(|s| (s.tags.clone(), s.recalled));
+        if let Some((mut tags, recalled)) = extended {
             let before = tags.len();
             tags.retain(|&tag| resolve(array, tag, player).is_some());
-            if tags.is_empty() || current.iter().any(|tag| !tags.contains(tag)) {
+            if tags.is_empty()
+                || current.iter().any(|tag| !tags.contains(tag))
+                || (current.is_empty() && (client[0].is_some() || tags.len() == before))
+            {
                 *ACTIVE.lock() = None;
             } else {
                 let promoted = self.enabled & TRAIN != 0
                     && production::promote_available(&mut tags, array, player);
                 if self.reset || tags.len() != before || promoted {
-                    self.install(&tags, bw, array);
+                    self.install(&tags, player, array, recalled && self.enabled & GROUPS != 0);
                 }
                 current = tags;
             }
@@ -518,13 +642,14 @@ impl Controls {
         }
         for action in std::mem::take(&mut self.pending) {
             let previous_click = self.building_click.take();
-            let owned = bw.active_units.filter(|&u| available(u, player));
+            let owned = unsafe { bw::get_bw().active_units() }.filter(|&u| available(u, player));
+            let recalled = matches!(action, Action::Group(..));
             let mut tags: Vec<u32> = match action {
                 Action::Portrait(tag, click) => {
                     let Some(unit) = resolve(array, tag, player) else {
                         continue;
                     };
-                    if !current.contains(&tag) || !accepts_input {
+                    if !current.contains(&tag) || !self.can_use_keys {
                         continue;
                     }
                     match click {
@@ -558,10 +683,7 @@ impl Controls {
                                     | unit::LARVA
                                     | unit::EGG
                                     | unit::COCOON
-                                    | unit::INTERCEPTOR
-                                    | unit::SCARAB
                                     | unit::LURKER_EGG
-                                    | unit::NUCLEAR_MISSILE
                             )
                     })
                     .map(|u| array.to_unique_id(u))
@@ -579,6 +701,12 @@ impl Controls {
                     vec![tag]
                 }
                 Action::Group(index, store, add, at) => {
+                    // Loaded units remain in their group until they can be selected again.
+                    self.groups[index].retain(|&tag| {
+                        array
+                            .get_by_unique_id(tag)
+                            .is_some_and(|u| u.player() == player)
+                    });
                     if store || add {
                         self.last_recall = None;
                         let group = &mut self.groups[index];
@@ -631,18 +759,16 @@ impl Controls {
                         .collect()
                 }
                 Action::SameType(pos, time) => {
-                    let view = bw.map_view;
                     let scale = width / view.width.max(1) as f32;
-                    if !accepts_input || pos.y >= view.height as f32 * scale {
+                    if !self.can_use_keys || pos.y >= view.height as f32 * scale {
                         continue;
                     }
-                    let Some(first) = bw.client_selection[0].filter(|&u| available(u, player))
-                    else {
+                    let Some(first) = client[0].filter(|&u| available(u, player)) else {
                         continue;
                     };
                     let near_pointer = |unit: Unit| {
                         let bounds = unit.collision_rect();
-                        let center = screen_point(bw, unit, width);
+                        let center = screen_point(view, unit, width);
                         let size = egui::vec2(
                             f32::from(bounds.right - bounds.left),
                             f32::from(bounds.bottom - bounds.top),
@@ -681,8 +807,7 @@ impl Controls {
                         // Keep SC:R's first twelve in order for unit double-clicks and Ctrl-clicks.
                         if self.enabled & LIMIT == 0
                             || current.len() != 12
-                            || !bw
-                                .client_selection
+                            || !client
                                 .iter()
                                 .flatten()
                                 .all(|u| u.id() == kind && view.contains(&u.position()))
@@ -702,36 +827,48 @@ impl Controls {
                     tags
                 }
                 Action::Box(rect, shift, saved) => {
+                    let wide = self.projection.is_some_and(|p| p.wide);
                     let mut found: Vec<_> = owned
-                        .filter(|&u| rect.contains(screen_point(bw, u, width)))
+                        .filter(|&u| {
+                            let pos = u.position();
+                            if rect.contains(pos2(pos.x.into(), pos.y.into())) {
+                                return true;
+                            }
+                            // A unit can straddle the very last column or row of the view.
+                            if !wide {
+                                return false;
+                            }
+                            let bounds = u.collision_rect();
+                            rect.intersects(Rect::from_min_max(
+                                pos2(bounds.left.into(), bounds.top.into()),
+                                pos2(bounds.right.into(), bounds.bottom.into()),
+                            ))
+                        })
                         .collect();
                     let buildings = found.iter().all(|u| u.id().is_building());
                     if buildings && self.enabled & BUILDINGS == 0 {
                         continue;
                     }
                     found.retain(|u| u.id().is_building() == buildings);
-                    let mut selected = if !shift {
+                    let base = if !shift {
                         Vec::new()
                     } else if saved.is_empty() {
                         current.clone()
                     } else {
                         saved
                     };
-                    for u in found {
-                        let tag = array.to_unique_id(u);
-                        if !selected.contains(&tag) {
-                            selected.push(tag);
-                        }
-                    }
-                    if selected.len() <= if buildings { 1 } else { 12 } {
+                    let found: Vec<_> = found.into_iter().map(|u| array.to_unique_id(u)).collect();
+                    let Some(selected) =
+                        box_selection(base, &found, &current, buildings, wide, limit(self.enabled))
+                    else {
                         continue;
-                    }
+                    };
                     selected
                 }
             };
             tags.truncate(limit(self.enabled));
             if !tags.is_empty() {
-                self.install(&tags, bw, array);
+                self.install(&tags, player, array, recalled);
                 current = tags;
             }
         }
@@ -799,6 +936,7 @@ impl Controls {
             let extended = ACTIVE
                 .lock()
                 .as_ref()
+                .filter(|s| s.tags.len() > s.primary_size())
                 .map(|s| (s.buildings, s.tags.clone()));
             let (buildings, tags) = extended?;
             let painter = ctx.layer_painter(egui::LayerId::background());
@@ -935,8 +1073,34 @@ fn shown_in_piece(layout: &Layout, piece: usize, rect: Rect, screen: Rect) -> Re
     Rect::from_two_pos(shown(rect.min), shown(rect.max))
 }
 
-fn screen_point(bw: &BwVars, u: Unit, width: f32) -> Pos2 {
-    let view = bw.map_view;
+/// Preserve the Shift selection and native primary order before filling any missed slots.
+/// On wide displays even boxes fitting in the native twelve slots can be clipped.
+fn box_selection(
+    mut selected: Vec<u32>,
+    found: &[u32],
+    current: &[u32],
+    buildings: bool,
+    wide: bool,
+    cap: usize,
+) -> Option<Vec<u32>> {
+    if found.is_empty() {
+        return None;
+    }
+    for &tag in current.iter().filter(|t| found.contains(t)).chain(found) {
+        if selected.len() >= cap {
+            break;
+        }
+        if !selected.contains(&tag) {
+            selected.push(tag);
+        }
+    }
+    let native_limit = if buildings { 1 } else { 12 };
+    ((selected.len() > native_limit || (wide && !buildings))
+        && selected.iter().any(|tag| !current.contains(tag)))
+    .then_some(selected)
+}
+
+fn screen_point(view: MapView, u: Unit, width: f32) -> Pos2 {
     let pos = u.position();
     let scale = width / view.width.max(1) as f32;
     pos2(
@@ -974,6 +1138,105 @@ fn selection_panel(bw: &BwVars, screen: Rect, buildings: bool, count: usize) -> 
 #[cfg(test)]
 mod group_recall_tests {
     use super::*;
+
+    #[test]
+    fn orders_reselect_live_carriers_even_after_losing_the_leader() {
+        let mut sprite: bw::Sprite = unsafe { std::mem::zeroed() };
+        let mut slots: [bw::Unit; 18] = unsafe { std::mem::zeroed() };
+        for slot in &mut slots {
+            slot.flingy.sprite = &raw mut sprite;
+            slot.unit_id = unit::CARRIER.0;
+            slot.order = bw_dat::order::PLAYER_GUARD.0;
+        }
+        slots[0].minor_unique_index = 1;
+        slots[1].unit_id = unit::INTERCEPTOR.0;
+        slots[2].player = 1;
+        let array = unsafe { UnitArray::new(slots.as_mut_ptr(), slots.len()) };
+        for size in [9, 15, 18] {
+            let group = Selection {
+                tags: (1..=size).collect(),
+                recalled: true,
+                ..Default::default()
+            };
+            let primary = select(&(4..=size.min(15)).collect::<Vec<_>>());
+            for order in [id::RIGHT_CLICK_EXTENDED, id::TARGETED_ORDER_EXTENDED, 0x1b] {
+                let packets =
+                    selection_orders(&group, array, &[order], std::iter::empty()).unwrap();
+                let live = (4..=size.min(15)).map(|tag| *array.get_by_unique_id(tag).unwrap());
+                let synced = selection_orders(&group, array, &[order], live).unwrap();
+                assert_eq!(synced, packets[1..]);
+                if size <= 15 {
+                    assert_eq!(packets, [primary.clone(), vec![order]]);
+                } else {
+                    assert_eq!(
+                        packets,
+                        [
+                            primary.clone(),
+                            vec![order],
+                            select(&[16, 17, 18]),
+                            vec![order],
+                            primary.clone()
+                        ]
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn wide_drags_include_both_edges_and_keep_the_map_origin_while_scrolling() {
+        for width in [2150.0, 3440.0, 5120.0] {
+            for edge in [0.0, width - 1.0] {
+                let mut projection = Projection {
+                    view: MapView {
+                        left: 100,
+                        top: 200,
+                        width: 1706,
+                        height: 480,
+                    },
+                    width,
+                    wide: true,
+                };
+                let mut controls = Controls {
+                    can_use_keys: true,
+                    projection: Some(projection),
+                    ..Default::default()
+                };
+                controls.pointer(pos2(width / 2.0, 100.0), true, false);
+                projection.view.left = if edge == 0.0 { 60 } else { 140 };
+                controls.projection = Some(projection);
+                controls.pointer(pos2(edge, 300.0), false, false);
+                let [Action::Box(rect, false, _)] = controls.pending.as_slice() else {
+                    panic!("missing drag")
+                };
+                assert!(rect.contains(pos2(953.0, 290.0)));
+                let x = if edge == 0.0 { 61.0 } else { 1844.0 };
+                assert!(rect.contains(pos2(x, 290.0)));
+            }
+        }
+    }
+
+    #[test]
+    fn wide_boxes_fill_missed_slots_in_native_order_up_to_the_lobby_limit() {
+        let found: Vec<_> = (1..=20).collect();
+        let small = &found[..2];
+        assert_eq!(
+            box_selection(vec![], small, &[2], false, true, 12),
+            Some(vec![2, 1])
+        );
+        assert_eq!(
+            box_selection(vec![3, 1], small, &[2], false, true, 12),
+            Some(vec![3, 1, 2])
+        );
+        assert_eq!(box_selection(vec![], small, &[2, 1], false, true, 12), None);
+        assert_eq!(box_selection(vec![], small, &[1], false, false, 12), None);
+        assert_eq!(box_selection(vec![], &[1], &[], true, true, 12), None);
+        for cap in [12, 16] {
+            let selected = box_selection(vec![], &found, &[20, 19], false, true, cap).unwrap();
+            assert_eq!(&selected[..2], &[20, 19]);
+            assert_eq!(&selected[2..], &found[..cap - 2]);
+        }
+    }
 
     #[test]
     fn a_group_key_pressed_twice_in_a_row_centers_on_the_group() {

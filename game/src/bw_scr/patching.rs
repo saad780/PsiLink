@@ -1518,7 +1518,7 @@ impl BwScr {
                         } else if super::split_hud::active() {
                             // A split console's art is where its pieces are, which the cursor
                             // mapping has already measured the cursor against.
-                            u8::from(super::split_hud::cursor_over_piece())
+                            u8::from(super::split_hud::cursor_in_console())
                         } else {
                             orig(console, x, y)
                         }

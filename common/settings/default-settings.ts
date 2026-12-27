@@ -106,7 +106,7 @@ export const DEFAULT_SCR_SETTINGS: ReadonlyDeep<Omit<ScrSettings, 'version'>> = 
   pillarboxOn: false,
   showFps: false,
   // Gameplay settings
-  gameTimerOn: false,
+  gameTimerOn: true,
   colorCyclingOn: true,
   unitPortraits: 0,
   minimapPosition: false,
