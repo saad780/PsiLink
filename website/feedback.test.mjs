@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { Readable } from 'node:stream'
 import test from 'node:test'
 import { openFeedback } from './feedback.mjs'
@@ -13,7 +14,11 @@ const note = { message: '  More workers  ', appVersion: '12.10.4' }
 
 function request(body, credential = key, type = 'application/json') {
   const req = Readable.from([Buffer.from(typeof body === 'string' ? body : JSON.stringify(body))])
-  req.headers = { 'content-type': type, 'x-unspire-feedback-key': credential }
+  req.headers = {
+    'content-type': type,
+    'x-unspire-feedback-key': credential,
+    'x-unspire-player': 'Pilot',
+  }
   return req
 }
 
@@ -34,6 +39,51 @@ test('submissions require the server credential and fail closed if unconfigured'
   assert.equal(store.list(new URLSearchParams()).total, 0)
   assert.doesNotMatch(homePage([]), /href="\/feedback/)
   store.close()
+})
+
+test('requires a valid session name and rejects any author in the JSON body', async t => {
+  const store = setup(t)
+  for (const player of [undefined, '', 'x'.repeat(17), 'Alice, Bob', '<b>Echo</b>', 'a\nb']) {
+    const req = request(note)
+    req.headers['x-unspire-player'] = player
+    assert.equal(await store.submit(req), 403)
+  }
+  assert.equal(await store.submit(request({ ...note, player: 'Impostor' })), 400)
+  const trusted = request(note)
+  trusted.headers['x-unspire-player'] = '[A&B]Pilot'
+  assert.equal(await store.submit(trusted), 204)
+  const result = store.list(new URLSearchParams('q=piLOT'))
+  assert.equal(result.total, 1)
+  assert.equal(result.messages[0].player, '[A&B]Pilot')
+  assert.match(feedbackPage(result), /<strong>\[A&amp;B\]Pilot<\/strong>/)
+  assert.equal(store.list(new URLSearchParams('q=pilot&version=1.0.0')).total, 0)
+  const address = request(note)
+  address.headers['x-unspire-player'] = '192.0.2.10'
+  assert.equal(await store.submit(address), 204)
+  assert.equal(store.list(new URLSearchParams()).messages[0].player, '[address removed]')
+  store.close()
+})
+
+test('upgrades the original database without attributing historical messages', async t => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'feedback-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const db = new DatabaseSync(path.join(dir, 'feedback.sqlite'))
+  db.exec(`CREATE TABLE feedback (id INTEGER PRIMARY KEY, created TEXT NOT NULL,
+    version TEXT NOT NULL, message TEXT NOT NULL);
+    INSERT INTO feedback VALUES (1, '2026-12-01T12:34:00Z', '12.10.3', 'Earlier text');`)
+  db.close()
+  const store = openFeedback(dir, key)
+  assert.equal(await store.submit(request(note)), 204)
+  store.close()
+  const reopened = openFeedback(dir, key)
+  const result = reopened.list(new URLSearchParams())
+  assert.deepEqual(
+    result.messages.map(row => row.player),
+    ['Pilot', null],
+  )
+  assert.match(feedbackPage(result), /Name unavailable/)
+  assert.equal(reopened.list(new URLSearchParams('q=earlier')).total, 1)
+  reopened.close()
 })
 
 test('accepts only bounded messages and a release version', async t => {
@@ -69,7 +119,13 @@ test('saved messages survive reopen, redact pasted IPs and render as text', asyn
     result.messages[0].message,
     '<script> 🎮 [address removed]:1234 [[address removed]] 12:45',
   )
-  assert.deepEqual(Object.keys(result.messages[0]).sort(), ['created', 'id', 'message', 'version'])
+  assert.deepEqual(Object.keys(result.messages[0]).sort(), [
+    'created',
+    'id',
+    'message',
+    'player',
+    'version',
+  ])
   const html = feedbackPage(result)
   assert.match(html, /&lt;script&gt;/)
   assert.doesNotMatch(html, /<script>|192\.0\.2|2001:db8/)

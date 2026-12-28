@@ -35,7 +35,12 @@ export function guestRequestAllowed(method: string, path: string) {
 export async function privateAccess(ctx: Koa.Context, next: Koa.Next) {
   if (process.env.RALLYROOM_PRIVATE === 'true') {
     if (ctx.method === 'GET' && ctx.path === '/api/1/rallyroom-session') {
-      ctx.status = ctx.session?.user ? 204 : 401
+      const user = ctx.session?.user
+      if (user) {
+        // Only the gateway reads this response. Feedback uses the public in-game name.
+        ctx.set('X-Unspire-Player', user.name)
+      }
+      ctx.status = user ? 204 : 401
       return
     }
     if (!ctx.session?.user && !guestRequestAllowed(ctx.method, ctx.path)) {

@@ -334,6 +334,7 @@ dt { font-weight: 600; }
 .feedback-entry, .feedback-empty { border-top: 1px solid var(--line); padding-block: 1.6rem; }
 .feedback-entry:target { border-color: var(--gold); }
 .feedback-entry header { gap: .4rem 1rem; }
+.feedback-entry header strong { font-size: 1.05rem; color: var(--ink); overflow-wrap: anywhere; }
 .feedback-entry header a { font-weight: 640; text-decoration: none; }
 .feedback-entry header span { background: #24262c; padding: .12em .6em; border-radius: .3rem; }
 .feedback-entry time { margin-left: auto; font-variant-numeric: tabular-nums; }

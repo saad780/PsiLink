@@ -7,6 +7,8 @@ import { DatabaseSync } from 'node:sqlite'
 const MAX_BYTES = 32 * 1024
 const PAGE_SIZE = 25
 const VERSION = /^\d{1,6}\.\d{1,6}\.\d{1,6}$/
+// Keep the standalone site in sync with the display name rules in common/constants.ts.
+const PLAYER = /^(?!\.{1,2}$)[A-Za-z0-9`~!$^&*()[\]\-_+=.{}]{1,16}$/
 
 // Also scrub ordinary IP literals pasted into a message, before it reaches disk.
 function redactAddresses(text) {
@@ -22,16 +24,26 @@ export function openFeedback(directory, key) {
   db.exec(`
     PRAGMA busy_timeout = 5000;
     PRAGMA journal_mode = WAL;
+    BEGIN IMMEDIATE;
     CREATE TABLE IF NOT EXISTS feedback (
       id INTEGER PRIMARY KEY,
       created TEXT NOT NULL,
       version TEXT NOT NULL,
+      player TEXT,
       message TEXT NOT NULL
     );
   `)
-  const insert = db.prepare('INSERT INTO feedback (created, version, message) VALUES (?, ?, ?)')
+  // Existing messages predate attribution. Preserve them without guessing who wrote them.
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('feedback') WHERE name = 'player'").get()) {
+    db.exec('ALTER TABLE feedback ADD COLUMN player TEXT')
+  }
+  db.exec('COMMIT')
+  const insert = db.prepare(
+    'INSERT INTO feedback (created, version, player, message) VALUES (?, ?, ?, ?)',
+  )
   const versions = db.prepare('SELECT version FROM feedback GROUP BY version ORDER BY max(id) DESC')
-  const filter = "WHERE (? = '' OR version = ?) AND instr(lower(message), lower(?)) > 0"
+  const filter = `WHERE (? = '' OR version = ?) AND
+    (instr(lower(message), lower(?)) > 0 OR instr(lower(player), lower(?)) > 0)`
   const count = db.prepare(`SELECT count(*) AS total FROM feedback ${filter}`)
   const page = db.prepare(`SELECT * FROM feedback ${filter} ORDER BY id DESC LIMIT ? OFFSET ?`)
 
@@ -49,6 +61,8 @@ export function openFeedback(directory, key) {
       ) {
         return 403
       }
+      const player = req.headers['x-unspire-player']
+      if (typeof player !== 'string' || !PLAYER.test(player)) return 403
       const now = Math.floor(Date.now() / 60000)
       if (now !== minute) {
         attempts = 0
@@ -82,13 +96,18 @@ export function openFeedback(directory, key) {
       ) {
         return 400
       }
-      insert.run(new Date().toISOString(), data.appVersion, redactAddresses(data.message.trim()))
+      insert.run(
+        new Date().toISOString(),
+        data.appVersion,
+        redactAddresses(player),
+        redactAddresses(data.message.trim()),
+      )
       return 204
     },
     list(params) {
       const query = (params.get('q') ?? '').trim().slice(0, 160)
       const version = VERSION.test(params.get('version')) ? params.get('version') : ''
-      const filters = [version, version, query]
+      const filters = [version, version, query, query]
       const { total } = count.get(...filters)
       const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
       const current = Math.min(pages, Math.max(1, parseInt(params.get('page'), 10) || 1))

@@ -46,17 +46,22 @@ test('allow game result-code endpoints only for a game ID and a matching method'
 
 test('gateway authentication checks the existing server session', async () => {
   const next = vi.fn()
+  const set = vi.fn()
   const ctx = {
     method: 'GET',
     path: '/api/1/rallyroom-session',
+    headers: { 'x-unspire-player': 'Impostor' },
+    set,
     session: undefined,
   } as unknown as Koa.Context
   vi.stubEnv('RALLYROOM_PRIVATE', 'true')
   await privateAccess(ctx, next)
   expect(ctx.status).toBe(401)
-  Object.assign(ctx, { session: { user: { id: 1 } } })
+  expect(set).not.toHaveBeenCalled()
+  Object.assign(ctx, { session: { user: { id: 1, name: 'Pilot', loginName: 'PrivateLogin' } } })
   await privateAccess(ctx, next)
   expect(ctx.status).toBe(204)
+  expect(set.mock.calls).toEqual([['X-Unspire-Player', 'Pilot']])
   expect(next).not.toHaveBeenCalled()
   vi.stubEnv('RALLYROOM_PRIVATE', 'false')
   await privateAccess(ctx, next)

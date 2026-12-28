@@ -55,7 +55,7 @@ function layout({ title, description, active, body }) {
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
 <link rel="preload" href="/assets/sofia.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/site.css?v=3">
+<link rel="stylesheet" href="/assets/site.css?v=4">
 </head>
 <body>
 <a href="#main" class="skip">Skip to content</a>
@@ -212,10 +212,11 @@ export function feedbackPage({ messages, versions, query, version, current, page
   const options = versions.map(v =>
     `<option value="${esc(v)}"${v === version ? ' selected' : ''}>v${esc(v)}</option>`,
   ).join('')
-  const entries = messages.map(({ id, created, version, message }) => {
+  const entries = messages.map(({ id, created, player, version, message }) => {
     const time = created.slice(11, 16) + ' UTC'
     return `<article class="feedback-entry" id="message-${id}">
       <header>
+        <strong>${esc(player ?? 'Name unavailable')}</strong>
         <a href="#message-${id}" aria-label="Message ${id}">#${id}</a>
         <span>v${esc(version)}</span>
         <time datetime="${esc(created)}">${date(created)} · ${esc(time)}</time>
@@ -236,7 +237,7 @@ export function feedbackPage({ messages, versions, query, version, current, page
         <p class="lead">Messages from the Unspire launcher, newest first.</p>
       </div>
       <form action="/feedback" method="get" role="search">
-        <input type="search" name="q" aria-label="Search feedback" placeholder="Search feedback" value="${esc(query)}" maxlength="160">
+        <input type="search" name="q" aria-label="Search by player or message" placeholder="Search by player or message" value="${esc(query)}" maxlength="160">
         <select name="version" aria-label="App version"><option value="">All versions</option>${options}</select>
         <button type="submit">Search</button>
       </form>

@@ -13,8 +13,11 @@ this directory by its Dockerfile.
 Run `node --test *.test.mjs` from this directory with Node 24 or newer to test the site.
 
 The unlinked `/feedback` page lists messages from the launcher. Anyone who knows the address can
-read them. The page requests no indexing or caching. It stores the message, app version, timestamp
-and an entry number. The game server forwards no player names, account IDs, logs or replays.
+read them. The page requests no indexing or caching. It stores the player's in-game display name,
+message, app version, timestamp and entry number. Search matches either the name or message.
+The gateway obtains the name from the authenticated session and replaces any client-supplied
+name header. The website rejects writes without a verified name. Separate login names, email
+addresses, account IDs, logs and replays are excluded. Older entries remain unattributed.
 The site strips ordinary IPv4 and IPv6 addresses from messages before saving them.
 
 The private game gateway checks the player's live session before forwarding a POST over HTTPS.
