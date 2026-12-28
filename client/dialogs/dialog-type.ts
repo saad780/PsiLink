@@ -48,6 +48,7 @@ export enum DialogType {
   Download = 'download',
   EmailVerification = 'emailVerification',
   ExternalLink = 'externalLink',
+  Feedback = 'feedback',
   GameVerificationFailed = 'gameVerificationFailed',
   FailedToAcceptMatch = 'failedToAcceptMatch',
   FindMatchSettings = 'findMatchSettings',
@@ -559,6 +560,7 @@ export type DialogPayload =
   | AdminDeleteChannelDialogPayload
   | AdminRenameChannelDialogPayload
   | BugReportDialogPayload
+  | BaseDialogPayload<typeof DialogType.Feedback>
   | ChannelUserPermissionsDialogPayload
   | ChangeDisplayNameDialogPayload
   | ChangeEmailDialogPayload

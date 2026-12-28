@@ -250,6 +250,7 @@ export type ActiveGameManagerEvents = {
   replayDiagnosticsRequested: [request: ReplayDiagnosticsRequest]
   setUserBlocked: [gameId: string, userId: SbUserId, blocked: boolean]
   reportPlayer: [gameId: string, request: InGameReportRequest]
+  openFeedback: []
   takeControl: [gameId: string, request: InGameTakeControlRequest]
 }
 
@@ -1239,6 +1240,12 @@ export class ActiveGameManager extends EventEmitter<ActiveGameManagerEvents> {
     }
 
     this.emit('setUserBlocked', gameId, userId, blocked)
+  }
+
+  handleOpenFeedback(gameId: string) {
+    if (this.gameFor(gameId)?.config?.setup.feedbackAvailable) {
+      this.emit('openFeedback')
+    }
   }
 
   handleReportPlayer(gameId: string, request: InGameReportRequest) {

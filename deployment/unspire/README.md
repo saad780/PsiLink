@@ -23,6 +23,8 @@ Discovery uses IPv4 multicast and broadcast on UDP 43762. Lobby and map traffic 
 5. **Casual** enables the wider view, 48-unit selection, multiple buildings, extended control groups, shortcuts and recovery options. **Disable all** selects **Classic**. Check individual options or set a limit from 12 to 48 to customize the lobby. **Save preset** stores one custom preset locally. The host decides what is available to everyone.
 6. During play, open the **F10** menu to switch permitted controls off or back on locally. Recovery and the disconnect timer stay fixed at match start.
 
+While signed in to the developer's server, choose **Feedback** on Home. During an online match, **F10 → Open feedback in launcher** opens the form in the background. Return to the launcher to write and send your message. The game server verifies your session and forwards your message and app version to the website. Anyone with the feedback page's address can read them. Leave out IP addresses and personal details. Regular bug reports remain separate.
+
 On an ultrawide monitor, use **HD** graphics and leave **Pillarbox (4:3 aspect ratio)** off in Video settings. The game fills the window automatically. For windowed play, choose a 21:9 or 32:9 size. The minimap and command card stay in the corners. With **Split console** off, the game uses full-size original console art in three pieces on ultrawide screens.
 
 | Control | Effect when enabled |
@@ -37,7 +39,7 @@ On an ultrawide monitor, use **HD** graphics and leave **Pillarbox (4:3 aspect r
 | Select Larva (S) | Select larvae from all selected Hatcheries, Lairs and Hives, up to the lobby limit. |
 | Ctrl + number, Shift + number, number | Save, extend or recall a group. Press the number twice quickly to center the view on the group. |
 | F2 | Select available army units up to the current limit |
-| Idle worker button or F3 | Select and center the next idle worker. The button above the minimap shows how many are idle and disappears at zero. The green count to the right of supply includes all completed Drones, SCVs and Probes, even inside refineries or transports. |
+| Idle worker button or F3 | Select and center the next idle worker. The button above the minimap shows how many are idle. At zero it dims and clicks pass through to the map. The green count to the right of supply includes all completed Drones, SCVs and Probes, even inside refineries or transports. |
 | Tab | Cycle through types in the selection |
 | Distribute training and upgrades | Each training order goes to a matching building with the shortest available queue. Each upgrade or research order goes to one free building of the same type. When the primary building is busy, another available one supplies the command card. |
 | Auto-mine at resource rally points | Newly trained SCVs, Probes and Drones gather from the selected mineral patch or gas building. |

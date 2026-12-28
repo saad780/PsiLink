@@ -40,6 +40,9 @@ const AdminRenameChannelDialog = React.lazy(async () => ({
 const BugReportDialog = React.lazy(async () => ({
   default: (await import('../bugs/bug-report-dialog')).BugReportDialog,
 }))
+const FeedbackDialog = React.lazy(async () => ({
+  default: (await import('../bugs/feedback-dialog')).FeedbackDialog,
+}))
 const ChannelDeleteMessageDialog = React.lazy(async () => ({
   default: (await import('../chat/delete-message-dialog')).ChannelDeleteMessageDialog,
 }))
@@ -251,6 +254,8 @@ function getDialog(dialogType: DialogType): {
       return { component: AdminRenameChannelDialog }
     case DialogType.BugReport:
       return { component: BugReportDialog }
+    case DialogType.Feedback:
+      return { component: FeedbackDialog }
     case DialogType.ChangeDisplayName:
       return { component: ChangeDisplayNameDialog }
     case DialogType.ChangeEmail:

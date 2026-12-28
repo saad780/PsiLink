@@ -614,6 +614,7 @@ interface IpcMainSendables {
    * `activeGameReportResult`.
    */
   activeGameReportPlayer: (gameId: string, request: InGameReportRequest) => void
+  activeGameOpenFeedback: () => void
   /**
    * The viewer of the replay `gameId` asked to take control of one of its players. The renderer
    * starts that game in place of the replay.

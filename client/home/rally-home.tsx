@@ -1,10 +1,13 @@
 import { useTranslation } from 'react-i18next'
 import styled from 'styled-components'
 import { useSelfUser } from '../auth/auth-utils'
+import { openDialog } from '../dialogs/action-creators'
+import { DialogType } from '../dialogs/dialog-type'
 import Mark from '../logos/logo-no-bg.svg?react'
 import Wordmark from '../logos/wordmark.svg?react'
 import { FilledButton, OutlinedButton } from '../material/button'
 import { push } from '../navigation/routing'
+import { useAppDispatch } from '../redux-hooks'
 import { bodyLarge, bodyMedium, labelLarge, titleMedium } from '../styles/typography'
 
 const Page = styled.main`
@@ -151,6 +154,7 @@ const Controls = styled.section`
 
 export function RallyHome() {
   const self = useSelfUser()
+  const dispatch = useAppDispatch()
   const { t } = useTranslation()
   return (
     <Page>
@@ -183,6 +187,10 @@ export function RallyHome() {
               <OutlinedButton
                 label={t('rallyroom.home.join', 'Browse lobbies')}
                 onClick={() => push('/play/lobbies')}
+              />
+              <OutlinedButton
+                label={t('rallyroom.home.feedback', 'Feedback')}
+                onClick={() => dispatch(openDialog({ type: DialogType.Feedback }))}
               />
             </>
           ) : (

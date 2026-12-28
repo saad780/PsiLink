@@ -76,7 +76,7 @@ export default function ({
           serverConfig: {
             serverUrl: makeServerUrl(''),
           },
-          setup,
+          setup: { ...setup, feedbackAvailable: true },
           language: i18n.language,
         }
         ipcRenderer.invoke('activeGameSetConfig', config)?.catch(swallowNonBuiltins)
@@ -259,6 +259,14 @@ export default function ({
           reason,
         }),
       )
+    })
+    .on('activeGameOpenFeedback', () => {
+      dispatch((dispatch, getState) => {
+        // Reopening from F10 must not replace a draft already in the launcher.
+        if (!getState().dialog.history.some(d => d.type === DialogType.Feedback)) {
+          dispatch(openDialog({ type: DialogType.Feedback }))
+        }
+      })
     })
     .on('activeGameTakeControl', (_, gameId, request) => {
       dispatch(takeControlFromWatchedReplay(gameId, request))

@@ -1034,10 +1034,12 @@ impl OverlayState {
                         capture_mouse_scroll: true,
                     });
                 }
-                if let Some(area) =
-                    self.rally
-                        .draw(ui, bw, self.shell.top_modal() == Some(ModalId::GameMenu))
-                {
+                if let Some(area) = self.rally.draw(
+                    ui,
+                    bw,
+                    self.shell.top_modal() == Some(ModalId::GameMenu),
+                    setup_info.is_some_and(|s| s.feedback_available),
+                ) {
                     self.ui_rects.push(UiRect {
                         area,
                         capture_mouse_scroll: true,

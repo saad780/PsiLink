@@ -547,6 +547,9 @@ pub struct GameSetupInfo {
     /// [`LogicFix::starcraft_compatible_mask`]: crate::replay::LogicFix::starcraft_compatible_mask
     pub starcraft_compatible_replays: Option<bool>,
     pub enhancements: Option<u32>,
+    /// The connected launcher has a server to receive feedback. Offline games omit it.
+    #[serde(default)]
+    pub feedback_available: bool,
     pub turn_rate: Option<u32>,
     pub user_latency: Option<u32>,
     pub seed: u32,

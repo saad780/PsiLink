@@ -15,6 +15,16 @@ const ipcRenderer = new TypedIpcRenderer()
 
 const APP_VERSION = import.meta.env.SB_VERSION
 
+export function sendFeedback(message: string, spec: RequestHandlingSpec): ThunkAction {
+  return abortableThunk(spec, async () => {
+    await fetchJson(apiUrl`/feedback`, {
+      method: 'POST',
+      body: JSON.stringify({ message: message.trim(), appVersion: APP_VERSION }),
+      signal: spec.signal,
+    })
+  })
+}
+
 export function reportBug(
   report: ReportBugRequest,
   spec: RequestHandlingSpec<ReportBugResponse>,

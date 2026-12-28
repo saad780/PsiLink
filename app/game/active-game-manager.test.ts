@@ -520,6 +520,26 @@ describe('ActiveGameManager block list updates', () => {
     ])
   })
 
+  it('opens feedback only for an active game launched from a connected client', () => {
+    const open = vi.fn()
+    manager.on('openFeedback', open)
+    const config = configFor('game-1')
+    config.setup.feedbackAvailable = true
+    manager.setGameConfig(config)
+    manager.handleOpenFeedback('game-0')
+    expect(open).not.toHaveBeenCalled()
+    manager.handleOpenFeedback('game-1')
+    expect(open).toHaveBeenCalledTimes(1)
+  })
+
+  it('ignores feedback requests from offline games', () => {
+    const open = vi.fn()
+    manager.on('openFeedback', open)
+    manager.setGameConfig(configFor('offline'))
+    manager.handleOpenFeedback('offline')
+    expect(open).not.toHaveBeenCalled()
+  })
+
   it('relays in-game report requests and their results for the active game only', () => {
     const reportRequests: Array<[string, InGameReportRequest]> = []
     manager.on('reportPlayer', (gameId, request) => {

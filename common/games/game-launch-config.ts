@@ -127,6 +127,8 @@ export interface GameSetup {
    */
   starcraftCompatibleReplays?: boolean
   enhancements?: number
+  /** True when the connected launcher can open the server feedback form from F10. */
+  feedbackAvailable?: boolean
   seed: number
   /**
    * Whether this game uses netcode v2 (rally-point2). When set, each client must generate a

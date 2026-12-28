@@ -365,6 +365,7 @@ pub(super) struct Controls {
     start: Option<DragStart>,
     building_click: Option<BuildingClick>,
     show_controls: bool,
+    feedback_requested: bool,
     /// Whether the console is split into scaled-down pieces, their size in percent, and whether
     /// they show the race's own art.
     split: bool,
@@ -879,10 +880,8 @@ impl Controls {
             return None;
         }
         let enabled = self.enabled & IDLE != 0;
-        if !workers::position_resources(bw, ui.ctx().viewport_rect(), enabled)
-            || !enabled
-            || !self.can_use_keys
-        {
+        let show_total = workers::position_resources(bw, ui.ctx().viewport_rect(), enabled);
+        if !enabled || !self.can_use_keys {
             return None;
         }
         // Over the minimap's piece of a split console, which is lower than the console's minimap.
@@ -895,7 +894,7 @@ impl Controls {
                 screen.top() + (1.0 - top) * screen.height(),
             )
         });
-        let button = self.workers.draw(ui, bw, above)?;
+        let button = self.workers.draw(ui, bw, show_total, above)?;
         if button.clicked() {
             self.pending.push(Action::Idle);
         }
@@ -909,13 +908,20 @@ impl Controls {
             .then_some((self.console_percent, self.race_art))
     }
 
-    pub(super) fn draw(&mut self, ui: &egui::Ui, bw: &BwVars, menu: bool) -> Option<Rect> {
+    pub(super) fn draw(
+        &mut self,
+        ui: &egui::Ui,
+        bw: &BwVars,
+        menu: bool,
+        feedback_available: bool,
+    ) -> Option<Rect> {
         if !self.show_controls {
             return None;
         }
         let ctx = ui.ctx();
         let screen = ctx.viewport_rect();
         if !menu {
+            self.feedback_requested = false;
             if !self.can_use_keys {
                 return None;
             }
@@ -1056,6 +1062,16 @@ impl Controls {
                         split_hud::save_prefs(self.split, self.console_percent, self.race_art);
                     }
                 });
+                if feedback_available {
+                    ui.separator();
+                    if self.feedback_requested {
+                        ui.label("Feedback form open in the launcher");
+                    } else if ui.button("Open feedback in launcher").clicked() {
+                        use crate::game_thread::{GameThreadMessage, send_game_msg_to_async};
+                        send_game_msg_to_async(GameThreadMessage::OpenFeedback);
+                        self.feedback_requested = true;
+                    }
+                }
             });
         self.reset |= before != self.enabled;
         window.map(|w| w.response.rect)

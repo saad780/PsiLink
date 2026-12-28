@@ -1217,7 +1217,7 @@ impl GameState {
         match message {
             WindowMove(..) | WindowShown => (),
             ReplaySaved(..) => (),
-            SetUserBlocked { .. } | ReportPlayer(..) | TakeControl(..) => (),
+            SetUserBlocked { .. } | ReportPlayer(..) | OpenFeedback | TakeControl(..) => (),
             MinimapSettings {
                 color_mode,
                 terrain_hidden,

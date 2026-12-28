@@ -168,6 +168,8 @@ pub enum GameThreadMessage {
     },
     /// The local user reported a player from the in-game alliances screen; the app files it.
     ReportPlayer(crate::app_messages::ReportPlayer),
+    /// Open the launcher's feedback form without changing focus during play.
+    OpenFeedback,
     /// The viewer of a replay asked to take control of one of its players from where it is; the
     /// app starts that game in place of the replay.
     TakeControl(crate::app_messages::TakeControl),

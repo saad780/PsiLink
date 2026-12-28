@@ -151,6 +151,9 @@ export class GameServer {
           }
         }
         break
+      case '/game/openFeedback':
+        this.activeGameManager.handleOpenFeedback(gameId)
+        break
       case '/game/reportPlayer':
         {
           const { userId, reason, gameSeconds } = payload

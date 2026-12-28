@@ -885,6 +885,9 @@ function setupIpc(localSettings: LocalSettingsManager, scrSettings: ScrSettingsM
         blocked,
       )
     })
+    .on('openFeedback', () => {
+      TypedIpcSender.from(mainWindow?.webContents).send('activeGameOpenFeedback')
+    })
     .on('reportPlayer', (gameId, request) => {
       TypedIpcSender.from(mainWindow?.webContents).send('activeGameReportPlayer', gameId, request)
     })

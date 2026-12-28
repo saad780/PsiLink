@@ -96,18 +96,17 @@ impl Workers {
         Some(tag)
     }
 
-    /// `above` is the bottom left corner of the room above the minimap, when it isn't where the
-    /// console usually has it.
     pub(super) fn draw(
         &self,
         ui: &egui::Ui,
         bw: &BwVars,
+        show_total: bool,
         above: Option<egui::Pos2>,
     ) -> Option<egui::Response> {
         render_worker_hud(
             ui,
             self.kind.map(|id| unit_icon(id, bw)),
-            self.total,
+            show_total.then_some(self.total),
             self.idle.len(),
             above,
         )

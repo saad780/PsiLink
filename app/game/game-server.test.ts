@@ -39,6 +39,7 @@ afterEach(() => {
 function connect() {
   const manager = Object.assign(new EventEmitter(), {
     handleGameConnected: vi.fn(async () => {}),
+    handleOpenFeedback: vi.fn(),
   })
   container.registerInstance(ActiveGameManager, manager as any)
   const server = new EventEmitter()
@@ -56,6 +57,13 @@ function connect() {
   })
   return { socket, manager, gameServer }
 }
+
+test('the feedback button requests a form for the connected game', () => {
+  const { socket, manager } = connect()
+  socket.emit('message', JSON.stringify({ command: '/game/openFeedback', payload: null }))
+  expect(manager.handleOpenFeedback).toHaveBeenCalledExactlyOnceWith('test-game')
+  socket.close()
+})
 
 test('packaged connections are watched and quit on a failed check', async () => {
   electronApp.isPackaged = true
