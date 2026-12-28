@@ -55,7 +55,7 @@ function layout({ title, description, active, body }) {
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
 <link rel="preload" href="/assets/sofia.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/site.css?v=2">
+<link rel="stylesheet" href="/assets/site.css?v=3">
 </head>
 <body>
 <a href="#main" class="skip">Skip to content</a>
@@ -198,6 +198,60 @@ function notes(text) {
   }
   flush()
   return out.join('')
+}
+
+export function feedbackPage({ messages, versions, query, version, current, pages, total }) {
+  const filtered = query || version
+  const url = n => {
+    const params = new URLSearchParams()
+    if (query) params.set('q', query)
+    if (version) params.set('version', version)
+    if (n > 1) params.set('page', String(n))
+    return params.size ? '/feedback?' + esc(params) : '/feedback'
+  }
+  const options = versions.map(v =>
+    `<option value="${esc(v)}"${v === version ? ' selected' : ''}>v${esc(v)}</option>`,
+  ).join('')
+  const entries = messages.map(({ id, created, version, message }) => {
+    const time = created.slice(11, 16) + ' UTC'
+    return `<article class="feedback-entry" id="message-${id}">
+      <header>
+        <a href="#message-${id}" aria-label="Message ${id}">#${id}</a>
+        <span>v${esc(version)}</span>
+        <time datetime="${esc(created)}">${date(created)} · ${esc(time)}</time>
+      </header>
+      <p dir="auto">${esc(message)}</p>
+    </article>`
+  }).join('')
+  const empty = filtered
+    ? '<p class="feedback-empty">No messages match these filters. <a href="/feedback">Show all feedback</a></p>'
+    : '<p class="feedback-empty">No messages yet. When a player sends feedback from Home or the F10 menu, it will appear here.</p>'
+  return layout({
+    title: 'Player feedback — Unspire',
+    description: 'Player feedback sent from the Unspire launcher.',
+    active: 'feedback',
+    body: `<section class="wrap feedback">
+      <div class="page-head">
+        <h1>Player feedback</h1>
+        <p class="lead">Messages from the Unspire launcher, newest first.</p>
+      </div>
+      <form action="/feedback" method="get" role="search">
+        <input type="search" name="q" aria-label="Search feedback" placeholder="Search feedback" value="${esc(query)}" maxlength="160">
+        <select name="version" aria-label="App version"><option value="">All versions</option>${options}</select>
+        <button type="submit">Search</button>
+      </form>
+      <div class="feedback-summary">
+        <span>${total} ${total === 1 ? 'message' : 'messages'}</span>
+        <a href="${filtered ? '/feedback' : url(1)}">${filtered ? 'Clear filters' : 'Refresh'}</a>
+      </div>
+      ${entries || empty}
+      ${pages > 1 ? `<nav class="feedback-pages" aria-label="Feedback pages">
+        ${current > 1 ? `<a href="${url(current - 1)}">Newer</a>` : ''}
+        <span>Page ${current} of ${pages}</span>
+        ${current < pages ? `<a href="${url(current + 1)}">Older</a>` : ''}
+      </nav>` : ''}
+    </section>`,
+  })
 }
 
 export function changelogPage(builds) {

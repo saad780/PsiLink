@@ -2,6 +2,7 @@
 FROM node:24-alpine
 WORKDIR /site
 COPY --chown=node:node . .
+RUN mkdir -p /site/data && chown node:node /site/data
 USER node
 ENV NODE_ENV=production PORT=8080
 EXPOSE 8080

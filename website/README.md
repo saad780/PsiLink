@@ -10,8 +10,24 @@ Run it locally with `node server.mjs` (port 8080, or `PORT`). `UNSPIRE_PREVIEW_B
 renders a list of builds from a file instead of GitHub, for previewing. The site is deployed from
 this directory by its Dockerfile.
 
-Run `node --test pages.test.mjs` from this directory to check the release display, fallback pages,
-credits and local assets. The site runs directly from the files in this folder.
+Run `node --test *.test.mjs` from this directory with Node 24 or newer to test the site.
+
+The unlinked `/feedback` page lists messages from the launcher. Anyone who knows the address can
+read them. The page requests no indexing or caching. It stores the message, app version, timestamp
+and an entry number. The game server forwards no player names, account IDs, logs or replays.
+The site strips ordinary IPv4 and IPv6 addresses from messages before saving them.
+
+The private game gateway checks the player's live session before forwarding a POST over HTTPS.
+To enable submissions, generate a random 32-byte secret encoded as 64 lowercase hex digits.
+Set it as the website's runtime-only `UNSPIRE_FEEDBACK_KEY`. On the game server, place
+`POST "<same secret>";` in `$RR_ROOT/tls/feedback-key.conf` with mode 0600. Keep the secret
+out of the repository, builds and launcher. Validate and reload the gateway after changes.
+Without the key, the gateway disables submission and the website rejects writes.
+
+Mount a persistent volume at `/site/data`, writable by the container's `node` user. This stores
+`feedback.sqlite` and its SQLite journal files across releases. Local runs default to
+`website/data`. Set `UNSPIRE_DATA_DIR` to use a different directory. Back up the database with
+SQLite's online backup facility or stop the service before copying the complete directory.
 
 The map artwork is from `server/public/images/static-news` (ashworld0, ice0, jungle0 and space1).
 Race icons come from `client/icons/starcraft` with the launcher colors from `client/styles/colors.ts`.

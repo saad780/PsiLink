@@ -5,9 +5,14 @@ import http from 'node:http'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { builds, thirdParty } from './builds.mjs'
-import { changelogPage, creditsPage, homePage, notFoundPage } from './pages.mjs'
+import { openFeedback } from './feedback.mjs'
+import { changelogPage, creditsPage, feedbackPage, homePage, notFoundPage } from './pages.mjs'
 
 const PORT = Number(process.env.PORT ?? 8080)
+const feedback = openFeedback(
+  process.env.UNSPIRE_DATA_DIR || fileURLToPath(new URL('./data/', import.meta.url)),
+  process.env.UNSPIRE_FEEDBACK_KEY,
+)
 const ASSETS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'assets')
 const TYPES = {
   '.css': 'text/css; charset=utf-8',
@@ -52,6 +57,25 @@ async function safeBuilds() {
 
 async function route(req, res) {
   const url = new URL(req.url ?? '/', 'http://localhost')
+  if (url.pathname === '/feedback' || url.pathname === '/feedback/') {
+    const headers = {
+      'cache-control': 'no-store, no-transform',
+      'x-robots-tag': 'noindex, nofollow, noarchive, nosnippet',
+      'referrer-policy': 'no-referrer',
+      'content-security-policy': SECURITY_HEADERS['content-security-policy'].replace("form-action 'none'", "form-action 'self'"),
+    }
+    if (req.method === 'POST') {
+      const status = await feedback.submit(req)
+      send(res, status, '', headers)
+    } else if (req.method === 'GET' || req.method === 'HEAD') {
+      send(res, 200, feedbackPage(feedback.list(url.searchParams)), {
+        ...headers, 'content-type': 'text/html; charset=utf-8',
+      })
+    } else {
+      send(res, 405, '', { ...headers, allow: 'GET, HEAD, POST' })
+    }
+    return
+  }
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     send(res, 405, '', { allow: 'GET, HEAD' })
     return
