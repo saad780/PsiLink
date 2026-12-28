@@ -1193,11 +1193,12 @@
   },
   "feedback": {
     "error": "Couldn’t send feedback. Please try again.",
-    "privacy": "Your message and app version will appear on Unspire’s feedback page. Anyone with the link can read it. Leave out IP addresses and personal details.",
+    "privacy": "You’re posting as {{player}}. Anyone with the feedback page link can see your in-game name, message and app version. Leave out IP addresses and personal details.",
     "prompt": "What could we improve in Unspire?",
     "send": "Send feedback",
     "sending": "Sending…",
     "sent": "Thanks for your feedback!",
+    "signIn": "Sign in to send feedback.",
     "title": "Feedback"
   },
   "fileBrowser": {

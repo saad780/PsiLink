@@ -55,7 +55,9 @@ test('Home feedback retries through the connected game server without collecting
   const store = renderHome()
   fireEvent.click(screen.getByRole('button', { name: 'Feedback' }))
   const input = await screen.findByRole('textbox')
-  expect(screen.getByText(/Anyone with the link can read it/)).toBeTruthy()
+  expect(screen.getByText(/posting as Player/).textContent).toContain(
+    'Anyone with the feedback page link can see your in-game name, message and app version',
+  )
   const send = screen.getByRole('button', { name: 'Send feedback' })
   expect(input.getAttribute('maxlength')).toBe(String(MAX_FEEDBACK_LENGTH))
   fireEvent.change(input, { target: { value: '  ' } })

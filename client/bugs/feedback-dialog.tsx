@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import styled from 'styled-components'
 import { MAX_FEEDBACK_LENGTH } from '../../common/bugs'
+import { useSelfUser } from '../auth/auth-utils'
 import { CommonDialogProps } from '../dialogs/common-dialog-props'
 import { FilledButton, TextButton } from '../material/button'
 import { Dialog } from '../material/dialog'
@@ -34,11 +35,12 @@ const ErrorText = styled.div`
 export function FeedbackDialog({ onCancel, close }: CommonDialogProps) {
   const { t } = useTranslation()
   const dispatch = useAppDispatch()
+  const player = useSelfUser()?.name
   const snackbar = useSnackbarController()
   const [message, setMessage] = useState('')
   const [sending, setSending] = useState(false)
   const [failed, setFailed] = useState(false)
-  const canSend = !sending && !!message.trim() && message.length <= MAX_FEEDBACK_LENGTH
+  const canSend = !!player && !sending && !!message.trim() && message.length <= MAX_FEEDBACK_LENGTH
 
   function submit() {
     if (!canSend) {
@@ -79,10 +81,13 @@ export function FeedbackDialog({ onCancel, close }: CommonDialogProps) {
     <StyledDialog title={t('feedback.title', 'Feedback')} buttons={buttons} onCancel={onCancel}>
       <Layout>
         <Description>
-          {t(
-            'feedback.privacy',
-            'Your message and app version will appear on Unspire’s feedback page. Anyone with the link can read it. Leave out IP addresses and personal details.',
-          )}
+          {player
+            ? t(
+                'feedback.privacy',
+                'You’re posting as {{player}}. Anyone with the feedback page link can see your in-game name, message and app version. Leave out IP addresses and personal details.',
+                { player },
+              )
+            : t('feedback.signIn', 'Sign in to send feedback.')}
         </Description>
         {failed ? (
           <ErrorText role='alert'>
