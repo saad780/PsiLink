@@ -11,7 +11,7 @@ export const TRADEMARKS =
 export const GETTING_STARTED = [
   {
     title: 'Install the launcher',
-    text: 'Install StarCraft: Remastered first, then run PsiLink on the same PC. On Linux, leave Battle.net open, extract the ZIP and open the installer inside.',
+    text: 'Install StarCraft: Remastered first, then run PsiLink on the same PC. On Linux, we recommend Wine 11. Leave Battle.net open, extract the ZIP and open Install PsiLink.',
   },
   {
     title: 'Playing on the same network?',

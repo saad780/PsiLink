@@ -5,6 +5,12 @@ Battle.net in 64-bit Wine. The same ZIP is intended for Omarchy, Ubuntu and Debi
 contains the Windows client and a Linux launcher. You can play with Windows users on the
 same PsiLink version.
 
+**Wine 11 is recommended.** The PsiLink server picker opened on Debian with Wine 11 and
+kept the saved Unspire address. In Debian virtual machines, both versions crashed on stock
+Wine 8 and showed a blank window on stock Wine 10. If your existing setup works, keep
+using it. If you see either problem, use a Wine 11 runner for Battle.net and PsiLink in the
+same prefix, then run **Install PsiLink** again. Back up your prefix before changing runners.
+
 ## Install
 
 1. Open Battle.net as usual. Make sure StarCraft is up to date. Close StarCraft and leave

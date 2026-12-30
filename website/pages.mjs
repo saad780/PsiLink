@@ -103,7 +103,7 @@ function downloadBlock(latest, userAgent) {
     : ''
   const primary = platform === 'windows' ? windows : platform === 'linux' ? linux : ''
   const file = platform === 'linux' ? latest.linux : latest.installer
-  const requirements = platform === 'linux' ? 'Linux x86-64 with Wine' : 'Windows 10 or 11'
+  const requirements = platform === 'linux' ? 'Linux x86-64 · Wine 11 recommended' : 'Windows 10 or 11'
   const details = primary
     ? `<span>${esc(megabytes(file.size))}</span><span>${requirements}</span>`
     : ''
