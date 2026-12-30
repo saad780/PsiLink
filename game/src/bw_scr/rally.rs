@@ -67,6 +67,49 @@ fn only_the_pending_local_camera_request_can_extend_zoom() {
 
 static ACTIVE: Mutex<Option<Selection>> = Mutex::new(None);
 
+/// Whether F2 selects the army and whether F3 cycles idle workers, as the player last left each.
+/// Both are SC:R's own keys for jumping to a saved view, so they stay the game's until the player
+/// gives them to these controls.
+static KEY_PREFS: Mutex<(bool, bool)> = Mutex::new((false, false));
+
+/// Reads the player's saved choice of keys from the app's local settings, which arrive before the
+/// game starts. Missing values keep the keys with the game.
+pub(super) fn load_key_prefs(local: &serde_json::Map<String, serde_json::Value>) {
+    let key = |name: &str| local.get(name).and_then(|v| v.as_bool());
+    let mut prefs = KEY_PREFS.lock();
+    if let Some(on) = key("selectArmyKeyOn") {
+        prefs.0 = on;
+    }
+    if let Some(on) = key("idleWorkerKeyOn") {
+        prefs.1 = on;
+    }
+}
+
+/// Changes the player's choice of keys, `(F2, F3)`, and keeps it for the games after this one.
+fn save_key_prefs(change: impl FnOnce(&mut (bool, bool))) {
+    let (army, idle) = {
+        let mut prefs = KEY_PREFS.lock();
+        let before = *prefs;
+        change(&mut prefs);
+        if *prefs == before {
+            return;
+        }
+        *prefs
+    };
+    let mut saved = crate::app_messages::SettingsChanged::default();
+    saved.local.insert("selectArmyKeyOn".into(), army.into());
+    saved.local.insert("idleWorkerKeyOn".into(), idle.into());
+    crate::game_thread::send_game_msg_to_async(
+        crate::game_thread::GameThreadMessage::SettingsChanged(saved),
+    );
+}
+
+/// The controls a game starts with on: all the lobby allows, less the army's key while the player
+/// keeps F2 for the game.
+fn starting_controls(allowed: u32, army_key: bool) -> u32 {
+    if army_key { allowed } else { allowed & !ARMY }
+}
+
 fn available(unit: Unit, player: u8) -> bool {
     unit.player() == player
         && !unit.is_dying()
@@ -371,6 +414,8 @@ pub(super) struct Controls {
     split: bool,
     console_percent: u8,
     race_art: bool,
+    /// Whether F3 cycles idle workers, as their button does. F2's own control is `ARMY`.
+    idle_key: bool,
     pending: Vec<Action>,
     groups: [Vec<u32>; 10],
     workers: workers::Workers,
@@ -402,7 +447,9 @@ impl Controls {
                 Action::Group((key - 0x30) as usize, m.ctrl, m.shift, Instant::now())
             }
             0x71 if self.enabled & ARMY != 0 && !m.ctrl && !m.shift => Action::Army,
-            0x72 if self.enabled & IDLE != 0 && !m.ctrl && !m.shift => Action::Idle,
+            0x72 if self.enabled & IDLE != 0 && self.idle_key && !m.ctrl && !m.shift => {
+                Action::Idle
+            }
             9 if self.enabled & CYCLE != 0 && !m.ctrl => Action::Cycle,
             _ => return false,
         };
@@ -538,13 +585,15 @@ impl Controls {
         if allowed != self.allowed || show_controls != self.show_controls {
             *ACTIVE.lock() = None;
             let (split, console_percent, race_art) = split_hud::saved_prefs();
+            let (army_key, idle_key) = *KEY_PREFS.lock();
             *self = Self {
                 allowed,
                 show_controls,
-                enabled: allowed,
+                enabled: starting_controls(allowed, army_key),
                 split,
                 console_percent,
                 race_art,
+                idle_key,
                 ..Default::default()
             };
         }
@@ -894,7 +943,9 @@ impl Controls {
                 screen.top() + (1.0 - top) * screen.height(),
             )
         });
-        let button = self.workers.draw(ui, bw, show_total, above)?;
+        let button = self
+            .workers
+            .draw(ui, bw, show_total, above, self.idle_key)?;
         if button.clicked() {
             self.pending.push(Action::Idle);
         }
@@ -1015,7 +1066,7 @@ impl Controls {
                     (BUILDINGS, "Multiple buildings"),
                     (GROUPS, "Extended control groups"),
                     (ARMY, "F2 · Select army"),
-                    (IDLE, "Worker counts + F3 · Cycle idle workers"),
+                    (IDLE, "Worker counts and idle button"),
                     (CYCLE, "Tab · Cycle types"),
                     (TRAIN, "Distribute training and upgrades"),
                     (AUTO_MINE, "Auto-mine at resource rally points"),
@@ -1036,7 +1087,25 @@ impl Controls {
                         if !on && flag == BUILDINGS {
                             self.enabled &= !TRAIN;
                         }
+                        if flag == ARMY {
+                            save_key_prefs(|keys| keys.0 = on);
+                        }
                     }
+                    if flag == IDLE && on {
+                        ui.indent("rally-idle-key", |ui| {
+                            let key = ui.checkbox(&mut self.idle_key, "F3 · Cycle idle workers");
+                            if key.changed() {
+                                let on = self.idle_key;
+                                save_key_prefs(|keys| keys.1 = on);
+                            }
+                        });
+                    }
+                }
+                let own_keys = self.allowed & (ARMY | IDLE) != 0;
+                let both_taken =
+                    self.enabled & ARMY != 0 && self.enabled & IDLE != 0 && self.idle_key;
+                if own_keys && !both_taken {
+                    ui.weak("F2 and F3 jump to saved views unless turned on here");
                 }
                 if self.enabled & ZOOM != 0 {
                     ui.add(
@@ -1053,7 +1122,9 @@ impl Controls {
                         self.enabled = 0;
                     }
                     if ui.button("Lobby defaults").clicked() {
-                        self.enabled = self.allowed;
+                        let (army_key, idle_key) = *KEY_PREFS.lock();
+                        self.enabled = starting_controls(self.allowed, army_key);
+                        self.idle_key = idle_key;
                         self.camera.width =
                             (DEFAULT_VIEW_WIDTH / bw.view_height).min(MAX_VIEW_WIDTH);
                         self.split = true;
@@ -1252,6 +1323,33 @@ mod group_recall_tests {
             assert_eq!(&selected[..2], &[20, 19]);
             assert_eq!(&selected[2..], &found[..cap - 2]);
         }
+    }
+
+    #[test]
+    fn f2_and_f3_stay_the_game_s_until_the_player_takes_them() {
+        let allowed = controls(VERSION | ARMY | IDLE);
+        assert_eq!(starting_controls(allowed, false), IDLE);
+        assert_eq!(starting_controls(allowed, true), ARMY | IDLE);
+        let mut controls = Controls {
+            allowed,
+            enabled: starting_controls(allowed, false),
+            can_use_keys: true,
+            ..Default::default()
+        };
+        for key in [0x71, 0x72] {
+            assert!(!controls.key(key, Modifiers::NONE));
+        }
+        controls.enabled |= ARMY;
+        controls.idle_key = true;
+        for key in [0x71, 0x72] {
+            assert!(controls.key(key, Modifiers::NONE));
+            // Saving a view with Shift is the game's either way.
+            assert!(!controls.key(key, Modifiers::SHIFT));
+        }
+        assert!(matches!(
+            controls.pending.as_slice(),
+            [Action::Army, Action::Idle]
+        ));
     }
 
     #[test]

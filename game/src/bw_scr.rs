@@ -5119,6 +5119,7 @@ impl bw::Bw for BwScr {
         });
 
         split_hud::load_prefs(&settings.local);
+        rally::load_key_prefs(&settings.local);
 
         // A watcher's panels are as they left them in the last game they watched. Saved by an older
         // or newer client, unknown fields are ignored and missing ones take their defaults.

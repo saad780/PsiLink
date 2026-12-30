@@ -37,7 +37,7 @@ export const FEATURES = [
       },
       {
         name: 'Hotkeys',
-        text: 'F2 selects your army. F3 finds the next idle worker. Tab cycles through unit types in your selection.',
+        text: 'Tab cycles through unit types in your selection. Turn on F2 to select your army and F3 to find the next idle worker; until you do, both keep StarCraft’s saved views.',
       },
       {
         name: 'Worker count',

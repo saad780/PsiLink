@@ -1,4 +1,4 @@
-//! The idle button and F3 use one list of selectable worker tags for the local player.
+//! The idle button and its key, F3, use one list of selectable worker tags for the local player.
 use super::{BwVars, available};
 use crate::bw;
 use crate::bw_scr::draw_overlay::unit_icon;
@@ -102,6 +102,7 @@ impl Workers {
         bw: &BwVars,
         show_total: bool,
         above: Option<egui::Pos2>,
+        key: bool,
     ) -> Option<egui::Response> {
         render_worker_hud(
             ui,
@@ -109,6 +110,7 @@ impl Workers {
             show_total.then_some(self.total),
             self.idle.len(),
             above,
+            key.then_some("F3"),
         )
     }
 }

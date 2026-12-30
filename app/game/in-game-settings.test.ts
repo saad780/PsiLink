@@ -37,6 +37,18 @@ describe('app/game/in-game-settings', () => {
     })
   })
 
+  test('keeps the F2 and F3 choices the F10 menu saves', () => {
+    const { change, rejected } = readInGameSettingsChange({
+      local: { selectArmyKeyOn: true, idleWorkerKeyOn: false },
+    })
+
+    expect(rejected).toEqual([])
+    expect(change.local).toEqual({ selectArmyKeyOn: true, idleWorkerKeyOn: false })
+    expect(readInGameSettingsChange({ local: { selectArmyKeyOn: 1 } }).rejected).toEqual([
+      'selectArmyKeyOn',
+    ])
+  })
+
   test('drops keys the game has no screen for and values out of range', () => {
     const { change, rejected } = readInGameSettingsChange({
       local: { starcraftPath: 'C:\\evil', rollbackTarget: 9, framePacing: 'turbo' },

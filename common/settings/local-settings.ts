@@ -411,6 +411,13 @@ export interface LocalSettings extends ShieldBatteryAppSettings {
    * until they turn it on.
    */
   splitConsoleArt?: boolean
+  /**
+   * Whether F2 selects the player's army in games that allow it, as they last left it in the F10
+   * menu. Off until they turn it on: F2 is also the game's own key for jumping to a saved view.
+   */
+  selectArmyKeyOn?: boolean
+  /** The same for F3, which cycles idle workers in games that allow it. */
+  idleWorkerKeyOn?: boolean
 
   /**
    * Whether to launch the 32-bit game client instead of the (default) 64-bit one. Discouraged;

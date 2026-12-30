@@ -38,8 +38,9 @@ On an ultrawide monitor, use **HD** graphics and leave **Pillarbox (4:3 aspect r
 | Drag over buildings | Select several buildings. The primary building supplies the command card. |
 | Select Larva (S) | Select larvae from all selected Hatcheries, Lairs and Hives, up to the lobby limit. |
 | Ctrl + number, Shift + number, number | Save, extend or recall a group. Press the number twice quickly to center the view on the group. |
-| F2 | Select available army units up to the current limit |
-| Idle worker button or F3 | Select and center the next idle worker. The button above the minimap shows how many are idle. At zero it dims and clicks pass through to the map. The green count to the right of supply includes all completed Drones, SCVs and Probes, even inside refineries or transports. |
+| F10 → F2 · Select army | F2 selects available army units up to the current limit. Off until you turn it on, and kept for later games. While it is off, F2 jumps to the view saved with Shift+F2, as in StarCraft. |
+| Idle worker button | Select and center the next idle worker. The button above the minimap shows how many are idle. At zero it dims and clicks pass through to the map. The green count to the right of supply includes all completed Drones, SCVs and Probes, even inside refineries or transports. |
+| F10 → F3 · Cycle idle workers | F3 does what the idle worker button does. Off until you turn it on, and kept for later games. While it is off, F3 jumps to the view saved with Shift+F3. |
 | Tab | Cycle through types in the selection |
 | Distribute training and upgrades | Each training order goes to a matching building with the shortest available queue. Each upgrade or research order goes to one free building of the same type. When the primary building is busy, another available one supplies the command card. |
 | Auto-mine at resource rally points | Newly trained SCVs, Probes and Drones gather from the selected mineral patch or gas building. |

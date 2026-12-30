@@ -212,11 +212,11 @@ export function RallyHome() {
         <dl>
           <div>
             <dt>F2</dt>
-            <dd>{t('rallyroom.army', 'Select all army')}</dd>
+            <dd>{t('rallyroom.home.armyKey', 'Select all army, once turned on in F10')}</dd>
           </div>
           <div>
             <dt>F3</dt>
-            <dd>{t('rallyroom.idle', 'Cycle idle workers')}</dd>
+            <dd>{t('rallyroom.home.idleKey', 'Cycle idle workers, once turned on in F10')}</dd>
           </div>
           <div>
             <dt>Tab</dt>

@@ -82,6 +82,8 @@ const LOCAL_SETTING_VALIDATORS: Partial<Record<keyof LocalSettings, Validator>> 
   splitConsoleOn: isBoolean,
   splitConsoleSize: isIntegerIn(50, 100),
   splitConsoleArt: isBoolean,
+  selectArmyKeyOn: isBoolean,
+  idleWorkerKeyOn: isBoolean,
   observerPanels: value =>
     typeof value === 'object' &&
     value !== null &&

@@ -21,12 +21,15 @@ fn worker_icon_rect(screen: Rect) -> Rect {
 ///
 /// `above` anchors the button's left edge just above the split minimap. Keep that edge
 /// fixed as the idle count changes and while the resource bar is being repositioned.
+///
+/// `key` names the key that does what a click on the button does, while one does.
 pub fn render_worker_hud(
     ui: &Ui,
     icon: Option<ProductionIcon>,
     total: Option<u32>,
     idle: usize,
     above: Option<Pos2>,
+    key: Option<&str>,
 ) -> Option<Response> {
     let screen = ui.ctx().viewport_rect();
     let unit = screen.height() / 480.0;
@@ -90,7 +93,8 @@ pub fn render_worker_hud(
         // Leave room for the sculpted console and the buttons along the minimap's top edge.
         minimap_reserve(screen).left_top() - vec2(0.0, 52.0 * screen.height() / 480.0)
     });
-    let size = vec2(count.size().x + 40.0 * unit, 19.0 * unit);
+    let key_room = if key.is_some() { 17.0 } else { 0.0 };
+    let size = vec2(count.size().x + (23.0 + key_room) * unit, 19.0 * unit);
     let margin = 3.0 * unit;
     let left = anchor.x.clamp(
         screen.left() + margin,
@@ -125,18 +129,20 @@ pub fn render_worker_hud(
         count,
         accent,
     );
-    let key = Rect::from_center_size(
-        button.right_center() - vec2(10.0 * unit, 0.0),
-        vec2(14.0, 12.0) * unit,
-    );
-    painter.rect_filled(key, 2.0, Color32::from_white_alpha(26));
-    painter.text(
-        key.center(),
-        Align2::CENTER_CENTER,
-        "F3",
-        text::body(7.5 * unit, BodyWeight::Medium).font,
-        if active { Color32::WHITE } else { accent },
-    );
+    if let Some(key) = key {
+        let cap = Rect::from_center_size(
+            button.right_center() - vec2(10.0 * unit, 0.0),
+            vec2(14.0, 12.0) * unit,
+        );
+        painter.rect_filled(cap, 2.0, Color32::from_white_alpha(26));
+        painter.text(
+            cap.center(),
+            Align2::CENTER_CENTER,
+            key,
+            text::body(7.5 * unit, BodyWeight::Medium).font,
+            if active { Color32::WHITE } else { accent },
+        );
+    }
     response
 }
 
@@ -176,7 +182,7 @@ mod tests {
                     ..Default::default()
                 };
                 let mut output = ctx.run_ui(input, |ui| {
-                    let button = render_worker_hud(ui, None, Some(total), 2, None)
+                    let button = render_worker_hud(ui, None, Some(total), 2, None, Some("F3"))
                         .unwrap()
                         .rect;
                     assert!(button.width() < 90.0 * unit);
@@ -222,13 +228,16 @@ mod tests {
             for scale in [0.5, 0.7, 1.0] {
                 let side = screen.height() / 3.0 * scale;
                 let anchor = egui::pos2(screen.left() + 6.0, screen.bottom() - side);
-                for idle in [0, 1, 42] {
+                for (idle, key) in [0, 1, 42]
+                    .into_iter()
+                    .flat_map(|idle| [(idle, Some("F3")), (idle, None)])
+                {
                     let input = RawInput {
                         screen_rect: Some(screen),
                         ..Default::default()
                     };
                     let mut output = ctx.run_ui(input, |ui| {
-                        let button = render_worker_hud(ui, None, None, idle, Some(anchor));
+                        let button = render_worker_hud(ui, None, None, idle, Some(anchor), key);
                         if let Some(response) = button {
                             assert_ne!(idle, 0);
                             assert!(screen.contains_rect(response.rect));
@@ -240,13 +249,16 @@ mod tests {
                         }
                     });
                     output.textures_delta.clear();
-                    for label in [format!("{idle} idle"), "F3".to_string()] {
-                        assert!(output.shapes.iter().any(|shape| {
+                    let shows = |label: &str| {
+                        output.shapes.iter().any(|shape| {
                             matches!(&shape.shape, egui::Shape::Text(t) if t.galley.text() == label
                                 && screen.contains_rect(t.visual_bounding_rect())
                                 && t.visual_bounding_rect().bottom() < anchor.y)
-                        }));
-                    }
+                        })
+                    };
+                    assert!(shows(&format!("{idle} idle")));
+                    // The key is named only while it does what the button does.
+                    assert_eq!(shows("F3"), key.is_some());
                 }
             }
         }
@@ -264,7 +276,7 @@ mod tests {
                 ..Default::default()
             };
             ctx.run_ui(input, |ui| {
-                result = render_worker_hud(ui, None, Some(14), idle, None);
+                result = render_worker_hud(ui, None, Some(14), idle, None, Some("F3"));
             })
             .textures_delta
             .clear();
