@@ -25,7 +25,7 @@ Discovery uses IPv4 multicast and broadcast on UDP 43762. Lobby and map traffic 
 
 While signed in to the developer's server, choose **Feedback** on Home. During an online match, **F10 → Open feedback in launcher** opens the form in the background. Return to the launcher to write and send your message. The game server verifies your session and attaches your in-game name. Anyone with the feedback page's address can see your name, message and app version. Leave out IP addresses and personal details. Regular bug reports remain separate.
 
-On an ultrawide monitor, use **HD** graphics and leave **Pillarbox (4:3 aspect ratio)** off in Video settings. The game fills the window automatically. For windowed play, choose a 21:9 or 32:9 size. The minimap and command card stay in the corners. With **Split console** off, the game uses full-size original console art in three pieces on ultrawide screens.
+On an ultrawide monitor, use **HD** graphics and leave **Pillarbox (4:3 aspect ratio)** off in Video settings. The game fills the window automatically. For windowed play, choose a 21:9 or 32:9 size. The minimap and command card stay in the corners, and the mouse reaches the whole screen while you click or drag. With **Split console** off, the game uses full-size original console art in three pieces on ultrawide screens.
 
 | Control | Effect when enabled |
 | --- | --- |

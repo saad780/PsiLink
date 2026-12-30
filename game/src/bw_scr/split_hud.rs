@@ -175,6 +175,15 @@ impl HitArea {
             b + (y - bottom) / (top - bottom) * (t - b),
         ]
     }
+
+    fn to_shown(self, [x, y]: [f32; 2]) -> [f32; 2] {
+        let [left, bottom, right, top] = self.shown;
+        let [l, b, r, t] = self.console;
+        [
+            left + (x - l) / (r - l) * (right - left),
+            bottom + (y - b) / (t - b) * (top - bottom),
+        ]
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -310,6 +319,31 @@ impl Layout {
             (Hit::Element(element), Art::Native { .. }) => self.to_console(element, point),
             (Hit::Art, Art::Race(art)) => art.dead,
             (Hit::Art, Art::Native { .. }) => point,
+        }
+    }
+
+    /// The element the game has a point of its console in: what [`Layout::hit_at`] finds for the
+    /// point once it is shown.
+    fn console_element_at(&self, [x, y]: [f32; 2]) -> Option<usize> {
+        match &self.art {
+            Art::Native { pieces, .. } => pieces
+                .iter()
+                .position(|p| (p.src[0]..p.src[1]).contains(&x) && (0.0..p.solid_top).contains(&y)),
+            Art::Race(_) => (0..ELEMENTS).rev().find(|&e| {
+                self.hits[e].is_some_and(|hit| {
+                    let [l, b, r, t] = hit.console;
+                    (l..r).contains(&x) && (b..t).contains(&y)
+                })
+            }),
+        }
+    }
+
+    /// Where a point the game has in `element` is shown: the reverse of
+    /// [`Layout::to_console_hit`].
+    fn console_to_shown(&self, element: usize, point: [f32; 2]) -> [f32; 2] {
+        match (&self.art, self.hits[element]) {
+            (Art::Race(_), Some(hit)) => hit.to_shown(point),
+            _ => self.to_screen(element, point),
         }
     }
 
@@ -1621,6 +1655,36 @@ struct CursorMap {
     window: [i32; 4],
 }
 
+impl CursorMap {
+    /// The rect positions are shares of, `[left, top, width, height]` in screen pixels: the part
+    /// of the window the game is shown in, or with SC:R's mouse scaling, the box in the middle of
+    /// the window that the game keeps the cursor in.
+    fn area(&self) -> Option<[f32; 4]> {
+        let [left, top, right, bottom] = self.window;
+        let (w, h) = ((right - left) as f32, (bottom - top) as f32);
+        if w <= 0.0 || h <= 0.0 {
+            return None;
+        }
+        Some(if self.scaled {
+            let size = (480.0 * (w / h).min(16.0 / 9.0)).round().max(1.0);
+            [
+                (left + ((w - size) * 0.5) as i32) as f32,
+                (top + ((h - 480.0) * 0.5) as i32) as f32,
+                size,
+                480.0,
+            ]
+        } else {
+            [left as f32, top as f32, w, h]
+        })
+    }
+
+    /// How much of the area's width the game lays its own screen out across, around the middle:
+    /// all of the scaling box, but only the 16:9 middle of a wider window.
+    fn native_share(&self) -> f32 {
+        if self.scaled { 1.0 } else { self.height }
+    }
+}
+
 static CURSOR_MAP: Mutex<Option<CursorMap>> = Mutex::new(None);
 /// Whether the position SC:R last read was moved into the console.
 static MOVED: AtomicBool = AtomicBool::new(false);
@@ -1753,23 +1817,10 @@ pub fn map_cursor(x: &mut i32, y: &mut i32) {
     let Some(map) = map.as_ref() else {
         return;
     };
-    let [left, top, right, bottom] = map.window;
-    let (w, h) = ((right - left) as f32, (bottom - top) as f32);
-    if w <= 0.0 || h <= 0.0 {
+    let Some([left, top, w, h]) = map.area() else {
         return;
-    }
-    let (w, h, left, top) = if map.scaled {
-        let size = (480.0 * (w / h).min(16.0 / 9.0)).round().max(1.0);
-        (
-            size,
-            480.0,
-            left + ((w - size) * 0.5) as i32,
-            top + ((h - 480.0) * 0.5) as i32,
-        )
-    } else {
-        (w, h, left, top)
     };
-    let at = [(*x - left) as f32 / w, 1.0 - (*y - top) as f32 / h];
+    let at = [(*x as f32 - left) / w, 1.0 - (*y as f32 - top) / h];
     let view = [at[0], 1.0 - (1.0 - at[1]) * map.height];
     let hit = match map.held {
         Some(drag) => drag.hit(),
@@ -1794,9 +1845,91 @@ pub fn map_cursor(x: &mut i32, y: &mut i32) {
         return;
     };
     *CURSOR_SHIFT.lock() = [cx * map.height - at[0], cy - at[1]];
-    let fraction = if map.scaled { 1.0 } else { map.height };
-    *x = left + ((0.5 + (cx - 0.5) * fraction) * w).round() as i32;
-    *y = top + ((1.0 - cy) * h).round() as i32;
+    *x = (left + ((0.5 + (cx - 0.5) * map.native_share()) * w).round()) as i32;
+    *y = (top + ((1.0 - cy) * h).round()) as i32;
+}
+
+/// How close to an edge of the shown area, in pixels, a mapped clip's edge is taken to be that
+/// edge: the game leaves a pixel off some of its own rects, and scaling adds a fraction of one.
+const CLIP_EDGE_SNAP: f32 = 2.0;
+
+impl CursorMap {
+    /// The reverse of [`map_cursor`] for a rect the game confines the cursor to: see
+    /// [`shown_clip`].
+    fn shown_clip(&self, rect: [i32; 4]) -> Option<[i32; 4]> {
+        let [left, top, w, h] = self.area()?;
+        let share = self.native_share();
+        // Shares of the game's own screen, up from the bottom.
+        let console = |x: i32, y: i32| {
+            [
+                ((x as f32 - left) / w - 0.5) / share + 0.5,
+                1.0 - (y as f32 - top) / h,
+            ]
+        };
+        let [l, t] = console(rect[0], rect[1]);
+        let [r, b] = console(rect[2], rect[3]);
+        if !(l < r && b < t) {
+            return None;
+        }
+        let element = self.layout.as_ref().and_then(|layout| {
+            let element = layout.console_element_at([(l + r) / 2.0, (b + t) / 2.0])?;
+            Some((layout, element))
+        });
+        if element.is_none() && self.height >= 1.0 {
+            // Outside the console's pieces, all of the game's screen is shown where it has it.
+            return None;
+        }
+        // Shares of the shown area, up from the bottom.
+        let shown = |point: [f32; 2]| match element {
+            Some((layout, element)) => {
+                let [x, y] = layout.console_to_shown(element, point);
+                [x, 1.0 - (1.0 - y) / self.height]
+            }
+            // Menus are shown where the game has them, in the middle of a wider window.
+            None if self.height < 1.0 && self.menu => {
+                [(point[0] - 0.5) * self.height + 0.5, point[1]]
+            }
+            None => [point[0], 1.0 - (1.0 - point[1]) / self.height],
+        };
+        let [mut x0, mut y1] = shown([l, t]);
+        let [mut x1, mut y0] = shown([r, b]);
+        if element.is_none() {
+            // All of the game's screen, across or down, is all of what is shown.
+            let all = |from: f32, to: f32| from <= 0.002 && to >= 0.998;
+            if all(l, r) {
+                (x0, x1) = (0.0, 1.0);
+            }
+            if all(b, t) {
+                (y0, y1) = (0.0, 1.0);
+            }
+        }
+        let edge = |share: f32, length: f32| {
+            let at = share.clamp(0.0, 1.0) * length;
+            if at <= CLIP_EDGE_SNAP {
+                0.0
+            } else if at >= length - CLIP_EDGE_SNAP {
+                length
+            } else {
+                at.round()
+            }
+        };
+        let clip = [
+            (left + edge(x0, w)) as i32,
+            (top + edge(1.0 - y1, h)) as i32,
+            (left + edge(x1, w)) as i32,
+            (top + edge(1.0 - y0, h)) as i32,
+        ];
+        (clip[0] < clip[2] && clip[1] < clip[3]).then_some(clip)
+    }
+}
+
+/// The reverse of [`map_cursor`] for a rect the game confines the cursor to, `[left, top, right,
+/// bottom]` in screen pixels: where the cursor has to stay on the display for the game to read it
+/// as inside `rect`. The game lays out and asks for these rects (the view while a mouse button is
+/// down over the map, the minimap while it is held) on its own screen, which is not where a split
+/// console or a wider window shows them. `None` while cursor positions aren't mapped.
+pub fn shown_clip(rect: [i32; 4]) -> Option<[i32; 4]> {
+    CURSOR_MAP.lock().as_ref()?.shown_clip(rect)
 }
 
 /// Moves the cursor the game draws itself, queued as the draws `range`, from where the game has it
@@ -1872,6 +2005,108 @@ mod tests {
             *CURSOR_MAP.lock() = None;
             MOVED.store(false, Ordering::Relaxed);
             LAST_ELEMENT.store(u8::MAX, Ordering::Relaxed);
+        }
+    }
+
+    /// A cursor map over a window at the screen's origin, with the console's own art for Zerg at
+    /// 70%.
+    fn cursor_map(window: [i32; 2], height: f32, menu: bool, scaled: bool) -> CursorMap {
+        let mut layout = layout(Race::Zerg, 70, 853.333, &areas(), None).unwrap();
+        if height < 1.0 {
+            layout.fit_to_view(height);
+        }
+        CursorMap {
+            layout: Some(layout),
+            held: None,
+            height,
+            menu,
+            scaled,
+            window: [0, 0, window[0], window[1]],
+        }
+    }
+
+    #[test]
+    fn a_wider_window_s_clips_follow_what_is_shown() {
+        // The rects SC:R asks for in a 2150 x 900 window: it lays itself out over the 1600 wide
+        // middle, and shows the top 1600 / 2150 of its 900 rows.
+        let map = cursor_map([2150, 900], 1600.0 / 2150.0, false, false);
+        let whole = Some([0, 0, 2150, 900]);
+        // Its whole viewport, between presses.
+        assert_eq!(map.shown_clip([275, 0, 1875, 900]), whole);
+        // A mouse button down over the map: the view's rows, from the viewport's left edge on.
+        assert_eq!(map.shown_clip([275, 0, 2149, 669]), whole);
+        // The minimap while it is held, which is shown smaller, in the window's corner.
+        let minimap = map.shown_clip([286, 653, 526, 893]).unwrap();
+        for (shown, expected) in minimap.into_iter().zip([8, 727, 176, 895]) {
+            assert!((shown - expected).abs() <= 1, "{minimap:?}");
+        }
+        // Every position in it reads back as on the minimap, inside the rect asked for.
+        let layout = map.layout.as_ref().unwrap();
+        for (x, y) in [
+            (minimap[0], minimap[1]),
+            (minimap[2] - 1, minimap[3] - 1),
+            ((minimap[0] + minimap[2]) / 2, (minimap[1] + minimap[3]) / 2),
+        ] {
+            let view = [x as f32 / 2150.0, 1.0 - y as f32 / 900.0 * map.height];
+            assert_eq!(layout.hit_at(view), Some(Hit::Element(MINIMAP)));
+            let [cx, cy] = layout.to_console(MINIMAP, view);
+            let game_x = 275.0 + cx * 1600.0;
+            let game_y = (1.0 - cy) * 900.0;
+            assert!((285.0..=527.0).contains(&game_x), "{x} reads as {game_x}");
+            assert!((652.0..=894.0).contains(&game_y), "{y} reads as {game_y}");
+        }
+        // 32:9, where half of the game's rows are shown.
+        let map = cursor_map([3200, 900], 0.5, false, false);
+        assert_eq!(map.shown_clip([800, 0, 2400, 900]), Some([0, 0, 3200, 900]));
+        assert_eq!(map.shown_clip([800, 0, 3199, 450]), Some([0, 0, 3200, 900]));
+    }
+
+    #[test]
+    fn menus_and_the_scaling_box_keep_their_clips() {
+        // A menu is shown where the game has it, so a clip inside one stays put; the game's whole
+        // viewport is still the whole window.
+        let map = cursor_map([2150, 900], 1600.0 / 2150.0, true, false);
+        assert_eq!(
+            map.shown_clip([600, 300, 900, 500]),
+            Some([600, 300, 900, 500])
+        );
+        assert_eq!(map.shown_clip([275, 0, 1875, 900]), Some([0, 0, 2150, 900]));
+        // With mouse scaling the game keeps the cursor in an 853 x 480 box in the middle of the
+        // window, which is all of what it shows.
+        let map = cursor_map([3200, 900], 0.5, false, true);
+        let the_box = [1173, 210, 2026, 690];
+        assert_eq!(map.shown_clip(the_box), Some(the_box));
+    }
+
+    #[test]
+    fn a_split_console_s_minimap_clip_is_where_the_minimap_is_shown() {
+        // 16:9, where the view's own clips are already where they are shown.
+        let map = cursor_map([1920, 1080], 1.0, false, false);
+        assert_eq!(map.shown_clip([0, 0, 1920, 1080]), None);
+        assert_eq!(map.shown_clip([0, 0, 1919, 1080]), None);
+        // The game has the minimap at 6..134 across and 348..476 down, of 853 x 480; at 70% it is
+        // shown from the same corner.
+        let minimap = map.shown_clip([13, 783, 301, 1071]).unwrap();
+        for (shown, expected) in minimap.into_iter().zip([9, 872, 211, 1074]) {
+            assert!((shown - expected).abs() <= 1, "{minimap:?}");
+        }
+        // A race's art puts the minimap in a window of its own picture.
+        let layout =
+            race_layout(Race::Terran, 70, [1920, 1080], &areas(), &[None; ELEMENTS]).unwrap();
+        let [left, bottom, right, top] = layout.hits[MINIMAP].unwrap().shown;
+        let map = CursorMap {
+            layout: Some(layout),
+            ..map
+        };
+        let minimap = map.shown_clip([13, 783, 301, 1071]).unwrap();
+        let expected = [
+            left * 1920.0,
+            (1.0 - top) * 1080.0,
+            right * 1920.0,
+            (1.0 - bottom) * 1080.0,
+        ];
+        for (shown, expected) in minimap.into_iter().zip(expected) {
+            assert!((shown as f32 - expected).abs() <= 1.5, "{minimap:?}");
         }
     }
 

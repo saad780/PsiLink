@@ -624,21 +624,46 @@ fn is_wide_clamp(width: i32, height: i32, limited: i32) -> bool {
     height > 0 && i64::from(width) > hd + 2 && (i64::from(limited) - hd).abs() <= 2
 }
 
-/// A map drag can confine the pointer to just the visible rows of the native HD surface.
-/// On a wide display those rows fill the whole window. Leave smaller control-specific clips
-/// and the centered 853 × 480 mouse scaling box intact.
-fn wide_view_clip(area: &RECT, requested: &RECT, view_height: f32) -> bool {
-    let height = area.bottom - area.top;
-    let rows = requested.bottom - requested.top;
+/// Whether `requested` confines the cursor to the centered HD viewport the game limits itself to
+/// in a wider client `area`, top to bottom. Smaller clips, and the centered 853 × 480 mouse
+/// scaling box, are something else.
+fn wide_view_clip(area: &RECT, requested: &RECT) -> bool {
     requested.top == area.top
-        && (rows == height
-            || (view_height < 1.0 && (rows as f32 - height as f32 * view_height).abs() <= 2.0))
+        && requested.bottom == area.bottom
         && ((requested.left - area.left) - (area.right - requested.right)).abs() <= 1
         && is_wide_clamp(
             area.right - area.left,
-            height,
+            area.bottom - area.top,
             requested.right - requested.left,
         )
+}
+
+/// Where the cursor is really confined when the game asks to confine it to `requested`.
+///
+/// The game asks in terms of its own screen: the 16:9 middle of a wider window, with the console
+/// where it lays it out. While `bw_scr::split_hud` maps cursor positions, each rect is moved to
+/// where that part of the game is shown, or the cursor would be pulled out of the minimap as it is
+/// pressed, and kept out of the sides and the bottom of a wider window whenever a mouse button is
+/// down over the map. Before a game has a view to map, the game's whole viewport in a wider window
+/// becomes the whole window.
+fn displayed_clip(requested: &RECT) -> Option<RECT> {
+    let mapped = crate::bw_scr::split_hud::shown_clip([
+        requested.left,
+        requested.top,
+        requested.right,
+        requested.bottom,
+    ]);
+    if let Some([left, top, right, bottom]) = mapped {
+        return Some(RECT {
+            left,
+            top,
+            right,
+            bottom,
+        });
+    }
+    game_window_handle()
+        .and_then(window_client_screen_rect)
+        .filter(|area| wide_view_clip(area, requested))
 }
 
 /// Drops mouse confinement while the game has to [`stay_in_background`], so a game window that
@@ -658,16 +683,8 @@ fn clip_cursor(rect: *const RECT, orig: unsafe extern "C" fn(*const RECT) -> i32
         let mut before: POINT = mem::zeroed();
         GetCursorPos(&mut before);
         let requested = &*rect;
-        let full = game_window_handle()
-            .and_then(window_client_screen_rect)
-            .filter(|area| {
-                wide_view_clip(
-                    area,
-                    requested,
-                    crate::bw_scr::split_hud::current_view_height(),
-                )
-            });
-        let result = orig(full.as_ref().unwrap_or(requested));
+        let displayed = displayed_clip(requested);
+        let result = orig(displayed.as_ref().unwrap_or(requested));
         let mut after: POINT = mem::zeroed();
         GetCursorPos(&mut after);
         if (before.x, before.y) != (after.x, after.y) {
@@ -1545,7 +1562,7 @@ mod test {
     use super::{is_wide_clamp, point_inside, wide_view_clip};
 
     #[test]
-    fn dragging_can_reach_both_edges_of_the_displayed_map() {
+    fn only_the_whole_centered_viewport_counts_as_the_view_in_a_wider_window() {
         let area = RECT {
             left: -3440,
             top: 20,
@@ -1557,13 +1574,12 @@ mod test {
             right: -440,
             ..area
         };
-        let height = 2560.0 / 3440.0;
-        assert!(wide_view_clip(&area, &clip, height));
+        assert!(wide_view_clip(&area, &clip));
         clip.bottom = 1092;
-        assert!(wide_view_clip(&area, &clip, height));
-        assert!(!wide_view_clip(&area, &clip, 1.0));
-        clip.bottom = 500;
-        assert!(!wide_view_clip(&area, &clip, height));
+        assert!(!wide_view_clip(&area, &clip));
+        clip.bottom = area.bottom;
+        clip.right = -1;
+        assert!(!wide_view_clip(&area, &clip));
     }
 
     #[test]
