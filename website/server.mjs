@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { builds, thirdParty } from './builds.mjs'
 import { preferredPlatform } from './downloads.mjs'
 import { openFeedback } from './feedback.mjs'
-import { changelogPage, creditsPage, feedbackPage, homePage, notFoundPage } from './pages.mjs'
+import { STYLESHEET, changelogPage, creditsPage, feedbackPage, homePage, notFoundPage } from './pages.mjs'
 
 const PORT = Number(process.env.PORT ?? 8080)
 const feedback = openFeedback(
@@ -133,9 +133,12 @@ async function route(req, res) {
   if (asset && Object.hasOwn(TYPES, path.extname(asset[1]))) {
     try {
       const body = await readFile(path.join(ASSETS, asset[1]))
+      // During rolling deploys, an older instance can receive requests for the next CSS version.
+      // Never populate that cache entry with this instance's stylesheet.
+      const otherVersion = asset[1] === 'site.css' && url.pathname + url.search !== STYLESHEET
       send(res, 200, body, {
         'content-type': TYPES[path.extname(asset[1])],
-        'cache-control': 'public, max-age=3600',
+        'cache-control': otherVersion ? 'no-store' : 'public, max-age=3600',
       })
     } catch {
       html(res, 404, notFoundPage())

@@ -6,6 +6,7 @@ const GITHUB = `https://github.com/${REPO}`
 const SOURCE = `${GITHUB}/tree/${BRANCH}`
 const LINUX_GUIDE = `${GITHUB}/blob/${BRANCH}/tools/linux/README.md`
 const OPERATOR_GUIDE = `${GITHUB}/blob/${BRANCH}/deployment/unspire/README.md`
+export const STYLESHEET = '/assets/site.css?v=7'
 
 export function esc(value) {
   return String(value ?? '')
@@ -60,7 +61,7 @@ function layout({ title, description, active, body }) {
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="/assets/mark.svg?v=2" type="image/svg+xml">
 <link rel="preload" href="/assets/sofia.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/site.css?v=6">
+<link rel="stylesheet" href="${STYLESHEET}">
 ${active === 'home' ? '<script defer src="/assets/landscapes.js"></script>' : ''}
 </head>
 <body>
