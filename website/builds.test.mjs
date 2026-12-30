@@ -12,7 +12,11 @@ test('only the Linux ZIP from the same version and commit is offered', async t =
     tag_name: `unspire-1.2.3-${commit}`,
     published_at: date,
     assets: [
-      { name: 'setup.exe', browser_download_url: 'https://example.org/setup.exe' },
+      { name: 'unrelated.exe', browser_download_url: 'https://example.org/unrelated.exe' },
+      {
+        name: `Unspire-setup-1.2.3-${commit}.exe`,
+        browser_download_url: 'https://example.org/setup.exe',
+      },
       {
         name: 'Unspire-Linux-1.2.3-123abcd.zip',
         browser_download_url: 'https://example.org/linux.zip',

@@ -26,12 +26,20 @@ native Lutris with Wine. It reuses that copy of Wine and its prefix (the folder 
 `~/.local/share/unspire` or `$XDG_DATA_HOME/unspire`. It never needs root access. If you
 move the game to another prefix or change Wine runners, run setup again.
 
+## Updates
+
+Once connected to an Unspire server that offers updates, the Windows client inside Wine
+checks the same signed update feed as Windows players. Choose **Update now** to update it
+in place, or **Later** to keep playing. You don't need another ZIP for a client update.
+LAN-only sessions have no update server. Use the matching download from the website to
+update manually or to replace the Linux menu launcher.
+
 ## Bottles, Flatpak and Steam
 
 These launchers can isolate Battle.net from the desktop. If setup detects a managed
 environment, choose **Save installer**. It opens your home folder with the included
 `Unspire-setup-….exe`. If detection is blocked, use the matching
-[Windows installer](https://unspire.phaise.com/download) directly.
+[Windows installer](https://unspire.phaise.com/download/windows) directly.
 
 Run that file in the existing Battle.net environment. Use **Run Executable** in the
 Battle.net bottle, **Run EXE inside Wine prefix** on Battle.net in Lutris, or a prefix

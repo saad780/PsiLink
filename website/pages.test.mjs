@@ -13,8 +13,8 @@ const latest = {
 }
 
 test('the homepage links to the current download and shows its release details', () => {
-  const html = homePage([latest, { ...latest, version: '1.2.2' }])
-  assert.match(html, /href="\/download"/)
+  const html = homePage([latest, { ...latest, version: '1.2.2' }], 'Windows NT 10.0')
+  assert.match(html, /href="\/download\/windows"/)
   assert.match(html, /href="\/changelog"[^>]*>v1\.2\.3</)
   assert.match(html, /17 MB/)
   assert.match(html, /\/tools\/linux\/README\.md">Linux setup<\/a>/)
@@ -23,7 +23,7 @@ test('the homepage links to the current download and shows its release details',
 
 test('a missing release feed keeps setup instructions and alternative sources available', () => {
   const html = homePage([])
-  assert.doesNotMatch(html, /href="\/download"/)
+  assert.doesNotMatch(html, /href="\/download\/windows"/)
   assert.match(html, /\/releases"/)
   assert.match(html, /id="play"/)
   assert.match(changelogPage([]), /No release information/)
@@ -57,17 +57,30 @@ test('every local image, stylesheet, font and license is in the deployment direc
   for (const path of paths) await access(new URL('.' + path, import.meta.url))
 })
 
-test('Linux desktops get the matching installer, with Windows still available', () => {
-  const linux = { size: 21 * 1024 * 1024, url: 'https://example.org/linux.zip' }
-  const builds = [{ ...latest, linux }]
-  const html = homePage(builds, 'Mozilla/5.0 (X11; Linux x86_64)')
-  assert.match(html, /class="download" href="\/download\/linux">Download for Linux/)
-  assert.match(html, /21 MB/)
-  assert.match(html, /href="\/download">Windows/)
-  assert.ok(changelogPage(builds).includes(`href="${linux.url}"`))
-  for (const ua of ['Windows NT 10.0', 'Linux; Android 14', '']) {
-    assert.match(homePage(builds, ua), /class="download" href="\/download"/)
-    assert.match(homePage(builds, ua), /href="\/download\/linux">Linux/)
+const linux = { size: 21 * 1024 * 1024, url: 'https://example.org/linux.zip' }
+const builds = [{ ...latest, linux }]
+
+test('desktop visitors see their installer first and can always choose the other one', () => {
+  for (const [ua, platform, size] of [
+    ['Mozilla/5.0 (X11; Linux x86_64)', 'linux', 21],
+    ['Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'windows', 17],
+  ]) {
+    const html = homePage(builds, ua)
+    assert.ok(html.includes(`class="download" href="/download/${platform}"`))
+    assert.ok(html.includes(`${size} MB`))
+    assert.equal(html.match(/class="download"/g)?.length, 1)
+    assert.match(html, /href="\/download\/windows">Windows \(.exe\)/)
+    assert.match(html, /href="\/download\/linux">Linux \(.zip\)/)
   }
+  assert.ok(changelogPage(builds).includes(`href="${linux.url}"`))
   assert.doesNotMatch(homePage([latest, ...builds], 'Linux'), /href="\/download\/linux"/)
+})
+
+test('phones, Macs and unknown devices see the two explicit choices', () => {
+  for (const ua of ['Linux; Android 14', 'Macintosh', 'iPhone', 'Linux aarch64', '']) {
+    const html = homePage(builds, ua)
+    assert.match(html, /class="download" href="\/download\/windows"/)
+    assert.match(html, /class="download" href="\/download\/linux"/)
+    assert.match(html, /id="downloads"/)
+  }
 })

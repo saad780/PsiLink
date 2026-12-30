@@ -7,8 +7,10 @@ every commit that changes the app (cached for five minutes). The credits page li
 from the newest build's `third-party.json`; edit `content.mjs` for the features and credits text.
 
 When the same release has an `Unspire-Linux-<version>-<commit>.zip` asset, the home page
-offers it to Linux desktops and links to both platforms. The `/download` route always serves
-Windows. The `/download/linux` route requires the Linux asset from the latest release.
+offers a primary button for the visitor's platform and shows both downloads. The `/download`
+route detects Windows or Linux and sends other devices to the chooser. Use `/download/windows`
+or `/download/linux` for explicit links. Each platform uses the latest release. Older versions
+remain on the changelog with their own download links.
 
 Run it locally with `node server.mjs` (port 8080, or `PORT`). `UNSPIRE_PREVIEW_BUILDS=<file.json>`
 renders a list of builds from a file instead of GitHub, for previewing. The site is deployed from

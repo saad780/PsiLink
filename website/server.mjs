@@ -5,6 +5,7 @@ import http from 'node:http'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { builds, thirdParty } from './builds.mjs'
+import { preferredPlatform } from './downloads.mjs'
 import { openFeedback } from './feedback.mjs'
 import { changelogPage, creditsPage, feedbackPage, homePage, notFoundPage } from './pages.mjs'
 
@@ -37,12 +38,13 @@ function send(res, status, body, headers = {}) {
   res.end(body)
 }
 
-function html(res, status, body) {
+function html(res, status, body, headers = {}) {
   send(res, status, body, {
     'content-type': 'text/html; charset=utf-8',
     // The site's CSP forbids injected scripts. During a rolling deploy, an older instance
     // may also return a temporary 404 for assets referenced by a newer instance.
     'cache-control': status === 200 ? 'public, max-age=60, no-transform' : 'no-store, no-transform',
+    ...headers,
   })
 }
 
@@ -82,8 +84,10 @@ async function route(req, res) {
   }
   switch (url.pathname) {
     case '/':
-      res.setHeader('vary', 'User-Agent')
-      html(res, 200, homePage(await safeBuilds(), req.headers['user-agent']))
+      html(res, 200, homePage(await safeBuilds(), req.headers['user-agent']), {
+        vary: 'User-Agent',
+        'cache-control': 'private, no-cache, no-transform',
+      })
       return
     case '/changelog':
       html(res, 200, changelogPage(await safeBuilds()))
@@ -99,14 +103,24 @@ async function route(req, res) {
       return
     }
     case '/download':
+    case '/download/windows':
     case '/download/linux': {
+      const automatic = url.pathname === '/download'
+      if (automatic) res.setHeader('vary', 'User-Agent')
+      const platform = automatic
+        ? preferredPlatform(req.headers['user-agent'])
+        : url.pathname.split('/').at(-1)
       const latest = (await safeBuilds())[0]
-      const installer = url.pathname === '/download/linux' ? latest?.linux : latest?.installer
+      const installer = platform === 'linux' ? latest?.linux : latest?.installer
+      if (automatic && (!platform || (latest && !installer))) {
+        send(res, 302, '', { location: '/#downloads', 'cache-control': 'no-store' })
+        return
+      }
       if (!installer) {
         html(res, 503, notFoundPage('No build is available yet. Try again in a few minutes.'))
         return
       }
-      send(res, 302, '', { location: installer.url, 'cache-control': 'no-cache' })
+      send(res, 302, '', { location: installer.url, 'cache-control': 'no-store' })
       return
     }
     case '/healthz':

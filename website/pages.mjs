@@ -1,4 +1,5 @@
 import { BRANCH, REPO } from './builds.mjs'
+import { preferredPlatform } from './downloads.mjs'
 import { CREDITS, FEATURES, GETTING_STARTED, TRADEMARKS } from './content.mjs'
 
 const GITHUB = `https://github.com/${REPO}`
@@ -31,6 +32,7 @@ function megabytes(bytes) {
 const WORDMARK = `<svg class="wordmark" viewBox="-2 -5 98 21" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="1.4"><path d="M1 1 V13 H9 V1"/><path d="M16 13 V1 L24 13 V1"/><path d="M39 1 H31 V7 H39 V13 H31"/><path d="M46 13 V1 H54 V7 H46"/><path d="M70 13 V1 H78 V7 H70 M74.5 8.2 L78 13"/><path d="M93 1 H85 V13 H93 M85 7 H91"/></g><path d="M60 14.2 L62.2 -4 L64.4 14.2 Z" fill="currentColor"/></svg>`
 
 const WINDOWS = `<svg viewBox="0 0 20 20" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M0 0h9.4v9.4H0zm10.6 0H20v9.4h-9.4zM0 10.6h9.4V20H0zm10.6 0H20V20h-9.4z"/></svg>`
+const DOWNLOAD = `<svg viewBox="0 0 20 20" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 1v12m-5-5 5 5 5-5M2 13v5h16v-5"/></svg>`
 const EXPAND = `<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 8V2h6m4 0h6v6m0 4v6h-6m-4 0H2v-6"/></svg>`
 const LOGO = `<a class="lockup" href="/" aria-label="Unspire home"><img src="/assets/mark.svg" alt="" width="32" height="32">${WORDMARK}</a>`
 
@@ -56,7 +58,7 @@ function layout({ title, description, active, body }) {
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
 <link rel="preload" href="/assets/sofia.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/site.css?v=4">
+<link rel="stylesheet" href="/assets/site.css?v=5">
 </head>
 <body>
 <a href="#main" class="skip">Skip to content</a>
@@ -92,19 +94,28 @@ function downloadBlock(latest, userAgent) {
   if (!latest) {
     return `<p class="unavailable">Download information is unavailable. <a href="${GITHUB}/releases">Check GitHub releases</a> or <a href="${SOURCE}">build from source</a>.</p>`
   }
-  const linux = latest.linux && /Linux/.test(userAgent) && !/Android/.test(userAgent)
-  const primary = linux ? latest.linux : latest.installer
-  const alternative = latest.linux
-    ? linux
-      ? '<span><a href="/download">Windows</a></span>'
-      : '<span><a href="/download/linux">Linux</a></span>'
+  const platform = preferredPlatform(userAgent)
+  const windows = `<a class="download" href="/download/windows">${WINDOWS}Download for Windows</a>`
+  const linux = latest.linux
+    ? `<a class="download" href="/download/linux">${DOWNLOAD}Download for Linux</a>`
     : ''
-  return `<div class="actions">
-  <a class="download" href="${linux ? '/download/linux' : '/download'}">${linux ? 'Download for Linux' : WINDOWS + 'Download for Windows'}</a>
-  <a class="guide-link" href="#play">How to play</a>
-</div>
-<p class="download-note"><a href="/changelog" aria-label="Unspire ${esc(latest.version)} release notes">v${esc(latest.version)}</a>
-  <span>${esc(megabytes(primary.size))}</span><span>${linux ? 'x86-64 with Wine' : 'Windows 10 or 11'}</span>${alternative}<span><a href="${LINUX_GUIDE}">Linux setup</a></span></p>`
+  const primary = platform === 'windows' ? windows : platform === 'linux' ? linux : ''
+  const file = platform === 'linux' ? latest.linux : latest.installer
+  const requirements = platform === 'linux' ? 'Linux x86-64 with Wine' : 'Windows 10 or 11'
+  const details = primary
+    ? `<span>${esc(megabytes(file.size))}</span><span>${requirements}</span>`
+    : ''
+  return `<div id="downloads">
+  <div class="actions">
+    ${primary || windows + linux}
+    ${primary ? '<a class="guide-link" href="#play">How to play</a>' : ''}
+  </div>
+  <p class="download-note"><a href="/changelog" aria-label="Unspire ${esc(latest.version)} release notes">v${esc(latest.version)}</a>${details}</p>
+  <p class="all-downloads">
+    ${primary && latest.linux ? '<a href="/download/windows">Windows (.exe)</a><a href="/download/linux">Linux (.zip)</a>' : ''}
+    <a href="${LINUX_GUIDE}">Linux setup</a>
+  </p>
+</div>`
 }
 
 function landscapes() {

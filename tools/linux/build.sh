@@ -47,6 +47,10 @@ func init() {
 GO
   go build -trimpath -ldflags='-s -w' -o 'Install Unspire' .
   chmod 755 'Install Unspire'
+  if [[ -n ${SOURCE_DATE_EPOCH:-} ]]; then
+    export TZ=UTC
+    touch -d "@$SOURCE_DATE_EPOCH" 'Install Unspire'
+  fi
   zip -q -X -1 package.zip 'Install Unspire'
 )
 mv -f "$work/package.zip" "$2"

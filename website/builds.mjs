@@ -51,10 +51,10 @@ export function builds() {
   return cached('builds', async () => {
     const releases = await github(`/repos/${REPO}/releases?per_page=60`)
     return releases
-      .filter(r => !r.draft && TAG.test(r.tag_name))
+      .filter(r => !r.draft && !r.prerelease && TAG.test(r.tag_name))
       .map(r => {
         const [, version, commit] = TAG.exec(r.tag_name)
-        const installer = r.assets.find(a => /\.exe$/i.test(a.name))
+        const installer = r.assets.find(a => a.name === `Unspire-setup-${version}-${commit}.exe`)
         const linux = r.assets.find(a => a.name === `Unspire-Linux-${version}-${commit}.zip`)
         const thirdParty = r.assets.find(a => a.name === 'third-party.json')
         return {

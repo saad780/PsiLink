@@ -129,6 +129,8 @@ Renew before expiry. Repeat the configuration command on renewal. When the IP is
 
 ### Updates
 
+Each release uses one client version on both platforms. The Linux ZIP includes the same Windows installer the server distributes to connected clients. Publish both website downloads for the same version and commit before advancing the signed update feed. The Linux desktop launcher stays in place when the client updates inside Wine.
+
 Unspire 12.9.0 and later update themselves from the server they connect to. They check `https://<server>/updates/update.json` when they connect and every 30 minutes, and when a later release is there they offer it: **Update now** downloads the installer, checks it, installs it, and opens Unspire again connected to the same server. **Later** leaves a small download mark next to the version number in the title bar that brings the offer back. An update never starts during a game.
 
 The app installs only releases signed by the release key whose public half it ships (`app/unspire-release-key.ts`), so a server can't push software to the players who connect to it. Keep the release key with the operator who builds releases, out of Git and apart from the server certificate authority. Publish a built installer into the directory the gateway serves at `/updates/`:
