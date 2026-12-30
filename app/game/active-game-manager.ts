@@ -1682,7 +1682,7 @@ async function doLaunch(
  */
 async function logCrashEvidence(ranForMs: number | undefined): Promise<void> {
   const foundDump = await logCrashDumpPresence()
-  if (foundDump || (await isRunningUnderWine())) {
+  if (foundDump || isRunningUnderWine()) {
     return
   }
   await logWindowsCrashEvents(Math.max(ranForMs ?? 0, 0) + CRASH_EVENT_LOOKBACK_PADDING_MS)

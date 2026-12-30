@@ -1,6 +1,7 @@
 ; Installer hooks for unspire.yml.
 
 !include "FileFunc.nsh"
+!include "${PROJECT_DIR}\tools\nsis\check-app-running.nsh"
 
 ; Moves installs made under the RallyRoom name into an Unspire folder.
 ;

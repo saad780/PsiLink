@@ -159,7 +159,7 @@ nav a:hover, nav a[aria-current], .github:hover, .footer-line a:hover { color: v
 }
 .actions .guide-link::after { transform: translateY(-.13em) rotate(135deg); }
 .guide-link:hover { color: var(--gold); }
-.download-note { gap: .8rem; font-size: .88rem; margin-top: 1.05rem; color: #bdb9b8; }
+.download-note { flex-wrap: wrap; gap: .8rem; font-size: .88rem; margin-top: 1.05rem; color: #bdb9b8; }
 .download-note a { color: inherit; }
 .download-note a:hover { color: var(--gold); }
 .download-note span::before { content: '·'; margin-right: .8rem; }
@@ -376,6 +376,7 @@ dt { font-weight: 600; }
   font-weight: 600;
   text-decoration: none;
 }
+.installer + .installer { margin-left: 1rem; }
 .installer:hover { text-decoration: underline; }
 .installer svg { width: 1rem; }
 .notes p { margin-bottom: .6rem; }

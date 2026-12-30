@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { builds } from './builds.mjs'
+
+test('only the Linux ZIP from the same version and commit is offered', async t => {
+  const preview = process.env.UNSPIRE_PREVIEW_BUILDS
+  delete process.env.UNSPIRE_PREVIEW_BUILDS
+  t.after(() => {
+    if (preview !== undefined) process.env.UNSPIRE_PREVIEW_BUILDS = preview
+  })
+  const release = (commit, date) => ({
+    tag_name: `unspire-1.2.3-${commit}`,
+    published_at: date,
+    assets: [
+      { name: 'setup.exe', browser_download_url: 'https://example.org/setup.exe' },
+      {
+        name: 'Unspire-Linux-1.2.3-123abcd.zip',
+        browser_download_url: 'https://example.org/linux.zip',
+        size: 123,
+      },
+    ],
+  })
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json([release('123abcd', '2026-01-01'), release('567abcd', '2026-01-02')]),
+  )
+  const [latest, older] = await builds()
+  assert.equal(latest.linux, undefined)
+  assert.equal(latest.installer.url, 'https://example.org/setup.exe')
+  assert.deepEqual(older.linux, { url: 'https://example.org/linux.zip', size: 123 })
+})

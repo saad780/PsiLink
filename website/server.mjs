@@ -82,7 +82,8 @@ async function route(req, res) {
   }
   switch (url.pathname) {
     case '/':
-      html(res, 200, homePage(await safeBuilds()))
+      res.setHeader('vary', 'User-Agent')
+      html(res, 200, homePage(await safeBuilds(), req.headers['user-agent']))
       return
     case '/changelog':
       html(res, 200, changelogPage(await safeBuilds()))
@@ -97,13 +98,15 @@ async function route(req, res) {
       html(res, 200, creditsPage(packages))
       return
     }
-    case '/download': {
+    case '/download':
+    case '/download/linux': {
       const latest = (await safeBuilds())[0]
-      if (!latest) {
+      const installer = url.pathname === '/download/linux' ? latest?.linux : latest?.installer
+      if (!installer) {
         html(res, 503, notFoundPage('No build is available yet. Try again in a few minutes.'))
         return
       }
-      send(res, 302, '', { location: latest.installer.url, 'cache-control': 'no-cache' })
+      send(res, 302, '', { location: installer.url, 'cache-control': 'no-cache' })
       return
     }
     case '/healthz':

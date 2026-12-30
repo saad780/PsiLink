@@ -1,10 +1,10 @@
 # Unspire operator guide
 
-Unspire is a private multiplayer server and Windows launcher for StarCraft: Remastered, built on [ShieldBattery](https://github.com/ShieldBattery/ShieldBattery). The server runs on Linux. Each player runs the same Windows build alongside a separately installed StarCraft: Remastered. Each PC simulates the match. The server handles accounts, maps, lobbies, recordings and a [rally-point2](https://github.com/ShieldBattery/rally-point2) relay for game commands. Only the server needs incoming ports for this mode.
+Unspire is a private multiplayer server and launcher for StarCraft: Remastered, built on [ShieldBattery](https://github.com/ShieldBattery/ShieldBattery). The server runs on Linux. Each player runs the same build on Windows or [Linux with Wine](../../tools/linux/README.md) alongside a separately installed StarCraft: Remastered. Each PC simulates the match. The server handles accounts, maps, lobbies, recordings and a [rally-point2](https://github.com/ShieldBattery/rally-point2) relay for game commands. Only the server needs incoming ports for this mode.
 
 ## Play on LAN
 
-Use the same Windows release on each PC and connect to the same trusted local network. Each player needs their own supported StarCraft installation. LAN play runs without a private server, invitation or account.
+Use the same Unspire release on each PC and connect to the same trusted local network. Each player needs their own supported StarCraft installation. LAN play runs without a private server, invitation or account.
 
 1. Choose **Play on LAN** in the launcher or its tray menu. If Windows asks, allow Unspire and its LAN helper on **Private** networks.
 2. One player picks **Host a game** and selects a standard melee map (SCM or SCX, up to 16 MB). Choose a map you can share. Anyone on the local subnet can see the lobby and join an open slot.
@@ -16,7 +16,7 @@ Discovery uses IPv4 multicast and broadcast on UDP 43762. Lobby and map traffic 
 
 ## Play
 
-1. Download the same **Unspire-Windows** artifact from a successful **Unspire Windows** workflow run on the `rallyroom` branch. Extract the archive. The installer replaces an existing RallyRoom installation and keeps its settings, saved servers and certificate files. The automated build is unsigned. Windows application control may prevent installation or game launch. Keep Windows security enabled.
+1. Download **Unspire-Windows** or **Unspire-Linux** from the same successful [launcher workflow](../../.github/workflows/unspire.yml) run on the `rallyroom` branch. Extract the archive. On Linux, follow the [Battle.net setup steps](../../tools/linux/README.md). The installer replaces an existing RallyRoom installation and keeps its settings, saved servers and certificate files. The automated build is unsigned. Windows application control may prevent installation or game launch. Keep Windows security enabled.
 2. Open the app, enter the operator's IPv4 address and connect over HTTPS. Use **Copy server address** to share the address privately. The launcher saves up to eight successful addresses on this PC. Accounts are kept separate by server.
 3. Create an account with a one-use invitation. The operator should create the first account, which has permission to grant administrative rights. A lobby join code and a registration invitation serve different purposes.
 4. Host a custom lobby. Choose a map that everyone has permission to use. The map picker and enlarged preview show playable slots for the selected game type and dimensions in tiles. The countdown shows the map image. Add players or computers and choose the usual match options. Use **Gameplay enhancements** when hosting or editing the lobby. Use Map Settings games keep the original controls.

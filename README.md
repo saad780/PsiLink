@@ -1,6 +1,6 @@
 # Unspire
 
-Unspire is a private multiplayer server and Windows launcher for StarCraft: Remastered. Each player
+Unspire is a private multiplayer server and launcher for StarCraft: Remastered. Each player
 needs their own installation of StarCraft: Remastered; Unspire does not include the game or connect
 to Battle.net.
 
@@ -14,7 +14,8 @@ experimental. Temporary disconnects can reconnect, but a crashed game cannot yet
 
 [Server setup and controls](deployment/unspire/README.md) · [Download](https://unspire.phaise.com) · [Releases](https://github.com/saad780/unspire/releases)
 
-Windows builds are experimental and unsigned.
+The launcher runs on Windows and [Linux with Wine](tools/linux/README.md). Both builds are
+experimental and unsigned.
 
 ## Developer setup
 

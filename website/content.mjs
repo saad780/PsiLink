@@ -10,8 +10,8 @@ export const TRADEMARKS =
 
 export const GETTING_STARTED = [
   {
-    title: 'Install the Windows launcher',
-    text: 'Install StarCraft: Remastered first, then download and run Unspire on the same PC.',
+    title: 'Install the launcher',
+    text: 'Install StarCraft: Remastered first, then run Unspire on the same PC. On Linux, leave Battle.net open, extract the ZIP and open Install Unspire.',
   },
   {
     title: 'Playing on the same network?',

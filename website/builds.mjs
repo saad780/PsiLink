@@ -55,6 +55,7 @@ export function builds() {
       .map(r => {
         const [, version, commit] = TAG.exec(r.tag_name)
         const installer = r.assets.find(a => /\.exe$/i.test(a.name))
+        const linux = r.assets.find(a => a.name === `Unspire-Linux-${version}-${commit}.zip`)
         const thirdParty = r.assets.find(a => a.name === 'third-party.json')
         return {
           version,
@@ -67,6 +68,7 @@ export function builds() {
             size: installer.size,
             url: installer.browser_download_url,
           },
+          linux: linux && { size: linux.size, url: linux.browser_download_url },
           thirdPartyUrl: thirdParty?.browser_download_url,
         }
       })

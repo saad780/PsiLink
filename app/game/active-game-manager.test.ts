@@ -44,7 +44,7 @@ vi.mock('../settings', () => ({
   ScrSettingsManager: class {},
 }))
 vi.mock('./map-store', () => ({ MapStore: class {} }))
-vi.mock('../wine', () => ({ isRunningUnderWine: async () => false }))
+vi.mock('../wine', () => ({ isRunningUnderWine: () => false }))
 vi.mock('./windows-crash-events', () => ({ findRecentGameCrashEvents: async () => [] }))
 vi.mock('./check-starcraft-path', () => ({
   checkStarcraftPath: vi.fn(() => new Promise(() => {})),

@@ -17,6 +17,7 @@ test('the homepage links to the current download and shows its release details',
   assert.match(html, /href="\/download"/)
   assert.match(html, /href="\/changelog"[^>]*>v1\.2\.3</)
   assert.match(html, /17 MB/)
+  assert.match(html, /\/tools\/linux\/README\.md">Linux setup<\/a>/)
   assert.doesNotMatch(html, /1\.2\.2/)
 })
 
@@ -54,4 +55,19 @@ test('every local image, stylesheet, font and license is in the deployment direc
     assert.ok(paths.has(`/assets/hud-${race}.webp`))
   }
   for (const path of paths) await access(new URL('.' + path, import.meta.url))
+})
+
+test('Linux desktops get the matching installer, with Windows still available', () => {
+  const linux = { size: 21 * 1024 * 1024, url: 'https://example.org/linux.zip' }
+  const builds = [{ ...latest, linux }]
+  const html = homePage(builds, 'Mozilla/5.0 (X11; Linux x86_64)')
+  assert.match(html, /class="download" href="\/download\/linux">Download for Linux/)
+  assert.match(html, /21 MB/)
+  assert.match(html, /href="\/download">Windows/)
+  assert.ok(changelogPage(builds).includes(`href="${linux.url}"`))
+  for (const ua of ['Windows NT 10.0', 'Linux; Android 14', '']) {
+    assert.match(homePage(builds, ua), /class="download" href="\/download"/)
+    assert.match(homePage(builds, ua), /href="\/download\/linux">Linux/)
+  }
+  assert.doesNotMatch(homePage([latest, ...builds], 'Linux'), /href="\/download\/linux"/)
 })

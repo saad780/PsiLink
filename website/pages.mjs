@@ -3,6 +3,7 @@ import { CREDITS, FEATURES, GETTING_STARTED, TRADEMARKS } from './content.mjs'
 
 const GITHUB = `https://github.com/${REPO}`
 const SOURCE = `${GITHUB}/tree/${BRANCH}`
+const LINUX_GUIDE = `${GITHUB}/blob/${BRANCH}/tools/linux/README.md`
 const OPERATOR_GUIDE = `${GITHUB}/blob/${BRANCH}/deployment/unspire/README.md`
 
 export function esc(value) {
@@ -87,16 +88,23 @@ ${body}
 </html>`
 }
 
-function downloadBlock(latest) {
+function downloadBlock(latest, userAgent) {
   if (!latest) {
     return `<p class="unavailable">Download information is unavailable. <a href="${GITHUB}/releases">Check GitHub releases</a> or <a href="${SOURCE}">build from source</a>.</p>`
   }
+  const linux = latest.linux && /Linux/.test(userAgent) && !/Android/.test(userAgent)
+  const primary = linux ? latest.linux : latest.installer
+  const alternative = latest.linux
+    ? linux
+      ? '<span><a href="/download">Windows</a></span>'
+      : '<span><a href="/download/linux">Linux</a></span>'
+    : ''
   return `<div class="actions">
-  <a class="download" href="/download">${WINDOWS}Download for Windows</a>
+  <a class="download" href="${linux ? '/download/linux' : '/download'}">${linux ? 'Download for Linux' : WINDOWS + 'Download for Windows'}</a>
   <a class="guide-link" href="#play">How to play</a>
 </div>
 <p class="download-note"><a href="/changelog" aria-label="Unspire ${esc(latest.version)} release notes">v${esc(latest.version)}</a>
-  <span>${esc(megabytes(latest.installer.size))}</span><span>Windows 10 or 11</span></p>`
+  <span>${esc(megabytes(primary.size))}</span><span>${linux ? 'x86-64 with Wine' : 'Windows 10 or 11'}</span>${alternative}<span><a href="${LINUX_GUIDE}">Linux setup</a></span></p>`
 }
 
 function landscapes() {
@@ -136,7 +144,7 @@ function racePreview() {
 </section>`
 }
 
-export function homePage(builds) {
+export function homePage(builds, userAgent = '') {
   const steps = GETTING_STARTED.map(
     s => `<li><h3>${esc(s.title)}</h3><p>${esc(s.text)}</p></li>`,
   ).join('')
@@ -149,14 +157,14 @@ export function homePage(builds) {
   return layout({
     title: 'Unspire — private multiplayer for StarCraft: Remastered',
     description:
-      'Play StarCraft: Remastered with friends on LAN or a private server. Download Unspire for Windows, preview the race HUDs and learn how to host a match.',
+      'Play StarCraft: Remastered with friends on LAN or a private server. Download Unspire for Windows or Linux with Wine, preview the race HUDs and learn how to host a match.',
     active: 'home',
     body: `<section class="hero">
   <div class="wrap">
     <div class="intro">
       <h1>StarCraft with<br>your friends.</h1>
       <p class="lead">Unspire is a free launcher for StarCraft: Remastered. Play on LAN or a private server. Keep the classic controls or select up to 48 units at once.</p>
-      ${downloadBlock(builds[0])}
+      ${downloadBlock(builds[0], userAgent)}
     </div>
     ${landscapes()}
   </div>
@@ -171,7 +179,7 @@ ${racePreview()}
 </section>
 <section class="spread wrap" id="play">
   <div><h2>How to play</h2>
-    <p>On LAN, the host just needs the Windows launcher. For internet play, run a private server on Linux with Docker Compose.</p>
+    <p>For LAN play, each player needs the launcher and StarCraft. For internet play, run a private server on Linux with Docker Compose.</p>
     <a class="guide-link" href="${OPERATOR_GUIDE}#host-a-server">Server setup guide</a>
   </div>
   <ol class="steps">${steps}</ol>
@@ -263,7 +271,8 @@ export function changelogPage(builds) {
   <header>
     <h2>Unspire ${esc(b.version)}${i === 0 ? ' <span class="badge">Latest</span>' : ''}</h2>
     <p class="meta">${esc(date(b.date))} · <a href="${GITHUB}/commit/${esc(b.commit)}" rel="noopener"><code>${esc(b.commit.slice(0, 7))}</code></a> · <a href="${esc(b.page)}" rel="noopener">GitHub release</a></p>
-    <a class="installer" href="${esc(b.installer.url)}">${WINDOWS}Download (${esc(megabytes(b.installer.size))})</a>
+    <a class="installer" href="${esc(b.installer.url)}">${WINDOWS}Windows (${esc(megabytes(b.installer.size))})</a>
+    ${b.linux ? `<a class="installer" href="${esc(b.linux.url)}">Linux (${esc(megabytes(b.linux.size))})</a>` : ''}
   </header>
   <div class="notes">${notes(b.notes)}</div>
 </article>`,
@@ -276,7 +285,7 @@ export function changelogPage(builds) {
     active: 'changelog',
     body: `<section class="page-head wrap">
   <h1>Changelog</h1>
-  <p class="lead">Release notes and Windows installers for each published build.</p>
+  <p class="lead">Release notes and installers for each published build.</p>
 </section>
 ${entries}`,
   })

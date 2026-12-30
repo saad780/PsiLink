@@ -6,6 +6,10 @@ fork's GitHub releases tagged `unspire-<version>-<commit>`, which the build pipe
 every commit that changes the app (cached for five minutes). The credits page lists every package
 from the newest build's `third-party.json`; edit `content.mjs` for the features and credits text.
 
+When the same release has an `Unspire-Linux-<version>-<commit>.zip` asset, the home page
+offers it to Linux desktops and links to both platforms. The `/download` route always serves
+Windows. The `/download/linux` route requires the Linux asset from the latest release.
+
 Run it locally with `node server.mjs` (port 8080, or `PORT`). `UNSPIRE_PREVIEW_BUILDS=<file.json>`
 renders a list of builds from a file instead of GitHub, for previewing. The site is deployed from
 this directory by its Dockerfile.

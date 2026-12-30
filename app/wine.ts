@@ -1,5 +1,5 @@
-import { access } from 'fs/promises'
-import path from 'path'
+import { existsSync } from 'node:fs'
+import path from 'node:path'
 
 /**
  * Programs Wine places stand-in files for in every prefix's system32 (Proton's included), and that
@@ -7,21 +7,11 @@ import path from 'path'
  */
 const WINE_PROGRAMS = ['wineboot.exe', 'winecfg.exe']
 
-let wineCheck: Promise<boolean> | undefined
+let wineCheck: boolean | undefined
 
-/** Whether the app is running under Wine. Checked once, then cached. */
-export function isRunningUnderWine(): Promise<boolean> {
-  wineCheck ??= (async () => {
-    const system32 = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32')
-    for (const program of WINE_PROGRAMS) {
-      try {
-        await access(path.join(system32, program))
-        return true
-      } catch {
-        // Not this one, try the next
-      }
-    }
-    return false
-  })()
+/** Electron must choose its graphics backend synchronously before the ready event. */
+export function isRunningUnderWine(): boolean {
+  const system32 = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32')
+  wineCheck ??= WINE_PROGRAMS.some(program => existsSync(path.join(system32, program)))
   return wineCheck
 }

@@ -8,6 +8,15 @@ import isDev from 'electron-is-dev'
 import path from 'path'
 import ensureSingleInstance from './single-instance'
 import { getUserDataPath } from './user-data-path'
+import { isRunningUnderWine } from './wine'
+
+// Chromium's GPU process can crash repeatedly under Wine, leaving the server picker blank.
+// Even with acceleration off Chromium can try SwiftShader for 3D contexts and crash again.
+// Stick to CPU compositing in the launcher. StarCraft uses its own graphics backend.
+if (isRunningUnderWine()) {
+  app.disableHardwareAcceleration()
+  app.commandLine.appendSwitch('disable-software-rasterizer')
+}
 
 // Set a proper app name, since our build setup makes the one in our package.json innaccurate
 app.name = path.basename(getUserDataPath())

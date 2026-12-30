@@ -1,4 +1,4 @@
-name: Unspire Windows
+name: Unspire launcher
 on:
   push:
     branches: [rallyroom]
@@ -10,11 +10,14 @@ on:
       - 'website/**'
       - 'README.md'
       - '.github/workflows/unspire.yml'
+  release:
+    types: [published]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   windows:
+    if: github.event_name != 'release'
     runs-on: windows-latest
     env:
       CARGO_PROFILE_RELEASE_LTO: 'false'
@@ -58,3 +61,84 @@ jobs:
           name: Unspire-Windows
           path: dist/Unspire-setup-*.exe
           if-no-files-found: error
+
+  linux:
+    needs: windows
+    if: >-
+      !cancelled() && (needs.windows.result == 'success' ||
+      (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'unspire-')))
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tools/linux/go.mod
+          cache: false
+      - uses: actions/download-artifact@v4
+        if: github.event_name != 'release'
+        with:
+          name: Unspire-Windows
+          path: dist
+      - name: Download the published Windows installer
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          [[ $TAG =~ ^unspire-[0-9]+\.[0-9]+\.[0-9]+-[a-f0-9]{7,40}$ ]]
+          gh release download "$TAG" --dir dist --pattern "Unspire-setup-${TAG#unspire-}.exe"
+      - name: Test and package the Linux installer
+        run: |
+          (cd tools/linux && go test ./... && go vet ./...)
+          setup=(dist/Unspire-setup-*.exe)
+          test "${#setup[@]}" = 1
+          version=${setup[0]#dist/Unspire-setup-}
+          tools/linux/build.sh "${setup[0]}" "dist/Unspire-Linux-${version%.exe}.zip"
+          unzip dist/Unspire-Linux-*.zip
+          test -x 'Install Unspire'
+      - name: Install Wine for the 32-bit installer and 64-bit client
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y wine wine64 wine32:i386 xvfb xauth
+      - name: Check a fresh install and a silent update in Wine
+        timeout-minutes: 8
+        env:
+          WINEPREFIX: ${{ runner.temp }}/Unspire test
+          WINEDLLOVERRIDES: mscoree,mshtml=
+          WINEDEBUG: -all
+        run: |
+          xvfb-run -a bash -eu <<'SH'
+          wine cmd.exe /c ver
+          wineserver -w
+          './Install Unspire' --prefix "$WINEPREFIX" --wine "$(command -v wine)" --check
+          for mode in fresh update; do
+            installer=("$PWD"/dist/Unspire-setup-*.exe /S)
+            if [[ $mode == update ]]; then installer+=(--updated); fi
+            wine "${installer[@]}"
+            test -s "$WINEPREFIX/drive_c/users/$USER/AppData/Local/Programs/Unspire/Unspire.exe"
+          done
+          SH
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Unspire-Linux
+          path: dist/Unspire-Linux-*.zip
+          if-no-files-found: error
+
+  attach-linux:
+    needs: linux
+    if: ${{ !cancelled() && needs.linux.result == 'success' && github.event_name == 'release' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Unspire-Linux
+      - name: Attach the Linux download to the same release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" "Unspire-Linux-${TAG#unspire-}.zip" --repo "$GITHUB_REPOSITORY"
