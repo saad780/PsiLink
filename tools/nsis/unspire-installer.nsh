@@ -14,7 +14,9 @@
 ; A one-click per-user install is placed in a folder named after the package (shieldbattery-app)
 ; rather than the product, so that name is moved too; it also covers fresh installs, which would
 ; otherwise share a folder with an upstream ShieldBattery install.
-Var preserveUnspireExe
+!ifndef BUILD_UNINSTALLER
+  Var preserveUnspireExe
+!endif
 
 !macro customInit
   Push $0
