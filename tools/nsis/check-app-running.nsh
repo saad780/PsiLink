@@ -1,17 +1,6 @@
-; Replaces electron-builder's is-the-app-running check with the same check hardened against fake
-; PowerShells. The stock check probes "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" and trusts
-; exit codes: a zero from the probe means PowerShell is usable, and a zero from a Get-CimInstance
-; query means the app's processes exist. WINE ships a stub powershell.exe at exactly that path
-; which exits 0 no matter what it is asked, so under WINE the stock check concludes the app is
-; always running and can never be closed: interactive installs die with "cannot be closed" and
-; silent updates quit without installing. Demanding a distinctive exit code that only a real
-; shell produces routes such stubs to the tasklist fallback, which fails open (a tasklist that
-; is missing or errors reads as "not running", and installing over a live app is recoverable in
-; the worst case, unlike an installer that can never run).
-
-; electron-builder's allowOnlyOneInstallerInstance.nsh skips declaring these when
-; customCheckAppRunning is defined, but the stock _CHECK_APP_RUNNING inserted below still needs
-; them.
+; Wine can supply stubs for PowerShell, tasklist and findstr that always report success.
+; electron-builder interprets each success as a running app, even on a first installation.
+; Require a distinctive PowerShell result before using the path-aware Windows check.
 !include "getProcessInfo.nsh"
 Var pid
 
@@ -24,5 +13,31 @@ Var pid
       StrCpy $IsPowerShellAvailable 1
     ${EndIf}
   ${EndIf}
-  !insertmacro _CHECK_APP_RUNNING
+
+  ${If} $IsPowerShellAvailable == 0
+    !insertmacro _CHECK_APP_RUNNING
+  ${Else}
+    ; Give an updater time to exit. A name alone cannot identify a particular installation,
+    ; so ask the player to close a matching app instead of killing another copy.
+    StrCpy $R1 0
+    checkLauncher:
+      ${nsProcess::FindProcess} "${APP_EXECUTABLE_FILENAME}" $R0
+      !ifdef PREVIOUS_LAUNCHER
+        ${If} $R0 != 0
+          ${nsProcess::FindProcess} "${PREVIOUS_LAUNCHER}" $R0
+        ${EndIf}
+      !endif
+      ${nsProcess::Unload}
+      ${If} $R0 == 0
+        ${If} ${isUpdated}
+        ${AndIf} $R1 < 20
+          IntOp $R1 $R1 + 1
+          Sleep 250
+          Goto checkLauncher
+        ${EndIf}
+        MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(appCannotBeClosed)" /SD IDCANCEL IDRETRY checkLauncher
+        SetErrorLevel 1
+        Quit
+      ${EndIf}
+  ${EndIf}
 !macroend

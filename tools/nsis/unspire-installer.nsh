@@ -1,6 +1,7 @@
 ; Installer hooks for unspire.yml.
 
 !include "FileFunc.nsh"
+!define PREVIOUS_LAUNCHER "Unspire.exe"
 !include "${PROJECT_DIR}\tools\nsis\check-app-running.nsh"
 
 ; Moves installs made under the RallyRoom name into a PsiLink folder.
