@@ -1,5 +1,5 @@
 /**
- * The Unspire authority's certificate. The authority signs Unspire servers' HTTPS certificates, so a
+ * The PsiLink authority's certificate. The authority signs PsiLink servers' HTTPS certificates, so a
  * player connects to any server it signed without placing a certificate file first. Only this
  * public certificate ships; the key that signs stays with the operator (deployment/unspire/
  * authority.mjs). The game DLL reads this same block (game/src/http.rs), so the launcher and the

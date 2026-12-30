@@ -239,28 +239,28 @@ export function UpdateDialog({
       <BodyLarge>
         {t(
           'clientUpdate.prompt.errorBody',
-          "Unspire {{version}} couldn't be downloaded. Check your connection and try again.",
+          "PsiLink {{version}} couldn't be downloaded. Check your connection and try again.",
           { version },
         )}
       </BodyLarge>
     )
   } else if (phase === 'downloading') {
-    title = t('clientUpdate.prompt.downloadingTitle', 'Updating Unspire')
+    title = t('clientUpdate.prompt.downloadingTitle', 'Updating PsiLink')
     content = (
       <Content>
         <BodyLarge>
-          {t('clientUpdate.prompt.downloading', 'Downloading Unspire {{version}}…', { version })}
+          {t('clientUpdate.prompt.downloading', 'Downloading PsiLink {{version}}…', { version })}
         </BodyLarge>
         {progress ? <UpdateProgressUi progress={progress} /> : <LoadingDotsArea />}
       </Content>
     )
   } else if (phase === 'installing') {
-    title = t('clientUpdate.prompt.downloadingTitle', 'Updating Unspire')
+    title = t('clientUpdate.prompt.downloadingTitle', 'Updating PsiLink')
     content = (
       <BodyLarge>
         {t(
           'clientUpdate.prompt.installing',
-          'Installing Unspire {{version}}. Unspire will open again in a moment.',
+          'Installing PsiLink {{version}}. PsiLink will open again in a moment.',
           { version },
         )}
       </BodyLarge>
@@ -274,7 +274,7 @@ export function UpdateDialog({
         <BodyLarge>
           {t(
             'clientUpdate.prompt.available',
-            'Unspire {{version}} is ready to install. Unspire closes for a moment, then opens ' +
+            'PsiLink {{version}} is ready to install. PsiLink closes for a moment, then opens ' +
               'again on the new version, connected to this server.',
             { version },
           )}

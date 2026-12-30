@@ -3,7 +3,7 @@
 !include "FileFunc.nsh"
 !include "${PROJECT_DIR}\tools\nsis\check-app-running.nsh"
 
-; Moves installs made under the RallyRoom name into an Unspire folder.
+; Moves installs made under the RallyRoom name into a PsiLink folder.
 ;
 ; unspire.yml keeps RallyRoom's appId, so electron-builder's initMultiUser reads the existing
 ; install's InstallLocation from the registry and points $INSTDIR at it. The installer section
@@ -14,11 +14,16 @@
 ; A one-click per-user install is placed in a folder named after the package (shieldbattery-app)
 ; rather than the product, so that name is moved too; it also covers fresh installs, which would
 ; otherwise share a folder with an upstream ShieldBattery install.
+Var preserveUnspireExe
+
 !macro customInit
   Push $0
   Push $1
   ${GetFileName} "$INSTDIR" $0
-  ${If} $0 == "RallyRoom"
+  ${If} $0 == "Unspire"
+  ${OrIf} ${FileExists} "$INSTDIR\Unspire.exe"
+    StrCpy $preserveUnspireExe "true"
+  ${ElseIf} $0 == "RallyRoom"
   ${OrIf} $0 == "${APP_FILENAME}"
     ${GetParent} "$INSTDIR" $1
     StrCpy $INSTDIR "$1\${PRODUCT_FILENAME}"
@@ -27,13 +32,8 @@
   Pop $0
 !macroend
 
-; Registers the unspire:// URL protocol, and rallyroom:// so links made for RallyRoom-named builds
-; keep opening. electron-builder's top-level `protocols` option is not consumed by its NSIS target,
-; so the installer writes the registry entries itself. HKCU matches the entries the app writes at
-; runtime via `setAsDefaultProtocolClient` (see app/app.ts), so the uninstall delete below cleans
-; up either one.
-
-!macro registerUnspireProtocol SCHEME DESCRIPTION
+; Keep all existing invitations usable in the same per-user registry hive as Electron.
+!macro registerPsiLinkProtocol SCHEME DESCRIPTION
   WriteRegStr HKCU "Software\Classes\${SCHEME}" "" "URL:${DESCRIPTION}"
   WriteRegStr HKCU "Software\Classes\${SCHEME}" "URL Protocol" ""
   WriteRegStr HKCU "Software\Classes\${SCHEME}\DefaultIcon" "" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}",0'
@@ -41,11 +41,23 @@
 !macroend
 
 !macro customInstall
-  !insertmacro registerUnspireProtocol "unspire" "Unspire"
-  !insertmacro registerUnspireProtocol "rallyroom" "Unspire"
+  ; The old updater restarts the exact executable it launched. Existing Wine menu entries and
+  ; pinned shortcuts also keep that path across subsequent upgrades.
+  ${If} $preserveUnspireExe == "true"
+    Push $0
+    System::Call 'kernel32::CreateHardLinkW(w "$INSTDIR\Unspire.exe", w "$INSTDIR\${APP_EXECUTABLE_FILENAME}", p 0) i.r0'
+    ${If} $0 == 0
+      CopyFiles /SILENT "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "$INSTDIR\Unspire.exe"
+    ${EndIf}
+    Pop $0
+  ${EndIf}
+  !insertmacro registerPsiLinkProtocol "psilink" "PsiLink"
+  !insertmacro registerPsiLinkProtocol "unspire" "PsiLink"
+  !insertmacro registerPsiLinkProtocol "rallyroom" "PsiLink"
 !macroend
 
 !macro customUnInstall
+  DeleteRegKey HKCU "Software\Classes\psilink"
   DeleteRegKey HKCU "Software\Classes\unspire"
   DeleteRegKey HKCU "Software\Classes\rallyroom"
 !macroend

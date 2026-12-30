@@ -1,4 +1,4 @@
-// The Unspire authority: one key that signs Unspire servers' HTTPS certificates, so players trust any
+// The PsiLink authority: one key that signs PsiLink servers' HTTPS certificates, so players trust any
 // server it signed without placing a certificate file first. Only the authority's public certificate
 // ships in the app (app/unspire-authority.ts). Keep the authority key on the operator's machine and
 // out of Git: anyone holding it can sign a server certificate every player trusts.

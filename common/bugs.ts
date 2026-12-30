@@ -5,7 +5,7 @@ import { SbUserId } from './users/sb-user-id'
 /** The longest app version string a bug report will store. */
 export const MAX_BUG_REPORT_APP_VERSION_LENGTH = 32
 
-/** Maximum number of UTF-16 code units accepted by Unspire's feedback endpoint. */
+/** Maximum number of UTF-16 code units accepted by PsiLink's feedback endpoint. */
 export const MAX_FEEDBACK_LENGTH = 4800
 
 export interface ReportBugRequest {

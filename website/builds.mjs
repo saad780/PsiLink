@@ -1,11 +1,11 @@
 import { readFile } from 'node:fs/promises'
 
-// Unspire builds, as the build pipeline publishes them: one GitHub release per build, tagged
-// unspire-<version>-<commit>, with the installer and the build's third-party list attached.
+// PsiLink builds, as the build pipeline publishes them: one GitHub release per build, tagged
+// psilink-<version>-<commit>, with the installer and the build's third-party list attached.
 
-export const REPO = process.env.UNSPIRE_REPO ?? 'saad780/unspire'
+export const REPO = process.env.UNSPIRE_REPO ?? 'saad780/PsiLink'
 export const BRANCH = process.env.UNSPIRE_BRANCH ?? 'rallyroom'
-const TAG = /^unspire-(\d+\.\d+\.\d+)-([0-9a-f]{7,40})$/
+const TAG = /^(?:psilink|unspire)-(\d+\.\d+\.\d+)-([0-9a-f]{7,40})$/
 const FRESH_MS = 5 * 60 * 1000
 
 const cache = new Map()
@@ -31,7 +31,7 @@ async function cached(key, load) {
 async function github(path) {
   const headers = {
     accept: 'application/vnd.github+json',
-    'user-agent': 'unspire-site',
+    'user-agent': 'psilink-site',
     'x-github-api-version': '2022-11-28',
   }
   if (process.env.GITHUB_TOKEN) headers.authorization = `Bearer ${process.env.GITHUB_TOKEN}`
@@ -54,10 +54,12 @@ export function builds() {
       .filter(r => !r.draft && !r.prerelease && TAG.test(r.tag_name))
       .map(r => {
         const [, version, commit] = TAG.exec(r.tag_name)
-        const installer = r.assets.find(a => a.name === `Unspire-setup-${version}-${commit}.exe`)
-        const linux = r.assets.find(a => a.name === `Unspire-Linux-${version}-${commit}.zip`)
+        const brand = r.tag_name.startsWith('psilink-') ? 'PsiLink' : 'Unspire'
+        const installer = r.assets.find(a => a.name === `${brand}-setup-${version}-${commit}.exe`)
+        const linux = r.assets.find(a => a.name === `${brand}-Linux-${version}-${commit}.zip`)
         const thirdParty = r.assets.find(a => a.name === 'third-party.json')
         return {
+          brand,
           version,
           commit,
           date: r.published_at,

@@ -1,4 +1,4 @@
-# The Unspire website (unspire.phaise.com): a dependency-free Node server.
+# The PsiLink website (psilink.phaise.com): a dependency-free Node server.
 FROM node:24-alpine
 WORKDIR /site
 COPY --chown=node:node . .

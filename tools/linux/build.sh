@@ -2,7 +2,7 @@
 # Package the exact Windows release that Linux players will install.
 set -euo pipefail
 if [[ $# != 2 || ! -s $1 || $2 != *.zip ]]; then
-  echo 'Usage: tools/linux/build.sh path/to/Unspire-setup.exe output.zip' >&2
+  echo 'Usage: tools/linux/build.sh path/to/PsiLink-setup.exe output.zip' >&2
   exit 1
 fi
 
@@ -45,12 +45,12 @@ func init() {
   installer, launcher, icon = windowsSetup, menuProgram, menuIcon
 }
 GO
-  go build -trimpath -ldflags='-s -w' -o 'Install Unspire' .
-  chmod 755 'Install Unspire'
+  go build -trimpath -ldflags='-s -w' -o 'Install PsiLink' .
+  chmod 755 'Install PsiLink'
   if [[ -n ${SOURCE_DATE_EPOCH:-} ]]; then
     export TZ=UTC
-    touch -d "@$SOURCE_DATE_EPOCH" 'Install Unspire'
+    touch -d "@$SOURCE_DATE_EPOCH" 'Install PsiLink'
   fi
-  zip -q -X -1 package.zip 'Install Unspire'
+  zip -q -X -1 package.zip 'Install PsiLink'
 )
 mv -f "$work/package.zip" "$2"

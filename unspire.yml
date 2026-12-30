@@ -1,7 +1,7 @@
 # Kept from the RallyRoom name: electron-builder derives the uninstall GUID from appId, which is how
 # this installer finds and replaces an existing RallyRoom install.
 appId: org.rallyroom.client
-productName: Unspire
+productName: PsiLink
 extraResources:
   - from: game/dist
     to: game/dist

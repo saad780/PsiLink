@@ -400,7 +400,7 @@ export class Lobby {
     if (id !== this.gameId) return
     this.finished = true
     if (!this.host && this.playing && this.guests.length) {
-      this.status = 'Hosting remaining players. Keep Unspire open.'
+      this.status = 'Hosting remaining players. Keep PsiLink open.'
       this.deps.changed()
     } else this.close()
   }

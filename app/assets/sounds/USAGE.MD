@@ -1,6 +1,6 @@
 # Usage
 
-Every sound in this directory is free to use and redistribute under the license given for it. Unspire
+Every sound in this directory is free to use and redistribute under the license given for it. PsiLink
 replaced the sounds ShieldBattery made for its own application, which ShieldBattery doesn't allow
 outside the official ShieldBattery application.
 

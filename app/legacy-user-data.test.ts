@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
-import { legacyUserDataPath, migrateLegacyUserData } from './legacy-user-data'
+import { legacyUserDataPath, migrateLegacyUserData, profilePath } from './legacy-user-data'
 
 describe('legacyUserDataPath', () => {
   test('maps each Unspire user data folder to its RallyRoom sibling', () => {
@@ -31,6 +31,27 @@ describe('migrateLegacyUserData', () => {
 
   afterEach(() => {
     rmSync(root, { recursive: true, force: true })
+  })
+
+  test.each(['', '-Local'])('reuses Unspire%s data without moving or mixing profiles', suffix => {
+    const previous = path.join(root, 'Unspire' + suffix)
+    const current = path.join(root, 'PsiLink' + suffix)
+    mkdirSync(path.join(current, 'GPUCache'), { recursive: true })
+    expect(profilePath(current)).toBe(current)
+    mkdirSync(previous)
+    writeFileSync(path.join(previous, 'servers.json'), '["192.0.2.5"]')
+    expect(profilePath(current)).toBe(previous)
+    writeFileSync(path.join(current, 'settings-1.json'), '{}')
+    expect(profilePath(current)).toBe(current)
+    expect(readFileSync(path.join(previous, 'servers.json'), 'utf8')).toBe('["192.0.2.5"]')
+  })
+
+  test('an upgrade directly from RallyRoom still restores the original settings', () => {
+    const current = path.join(root, 'PsiLink-Local')
+    mkdirSync(legacy)
+    writeFileSync(path.join(legacy, 'settings-1.json'), '{}')
+    expect(migrateLegacyUserData(profilePath(current))).toBe(legacy)
+    expect(existsSync(path.join(current, 'settings-1.json'))).toBe(true)
   })
 
   test('moves the RallyRoom folder into place', () => {

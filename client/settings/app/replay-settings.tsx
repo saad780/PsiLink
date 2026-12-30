@@ -236,7 +236,7 @@ export function AppReplaySettings() {
           onChange={onQuickOpenChange}
           label={t(
             'settings.app.replays.quickOpen',
-            'Launch replays opened with Unspire immediately without previewing',
+            'Launch replays opened with PsiLink immediately without previewing',
           )}
           inputProps={{ tabIndex: 0 }}
         />

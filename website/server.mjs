@@ -1,4 +1,4 @@
-// The Unspire website: home, changelog and credits, with downloads from the build pipeline's GitHub
+// The PsiLink website: home, changelog and credits, with downloads from the build pipeline's GitHub
 // releases. No dependencies and no browser scripts.
 import { readFile } from 'node:fs/promises'
 import http from 'node:http'
@@ -150,4 +150,4 @@ http
       if (!res.headersSent) html(res, 500, notFoundPage('Something went wrong on our side.'))
     })
   })
-  .listen(PORT, () => console.log(`Unspire site on :${PORT}`))
+  .listen(PORT, () => console.log(`PsiLink site on :${PORT}`))

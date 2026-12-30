@@ -1,17 +1,17 @@
-// What the site says: the steps to start playing, the features Unspire adds on top of ShieldBattery,
-// and the credits for everything Unspire didn't make itself. Keep claims to what Unspire actually
+// What the site says: the steps to start playing, the features PsiLink adds on top of ShieldBattery,
+// and the credits for everything PsiLink didn't make itself. Keep claims to what PsiLink actually
 // ships, and leave ShieldBattery's own features out of the feature list.
 
 export const TRADEMARKS =
-  'StarCraft is a registered trademark of Blizzard Entertainment, Inc. Unspire is developed solely ' +
+  'StarCraft is a registered trademark of Blizzard Entertainment, Inc. PsiLink is developed solely ' +
   'by members of the community, unaffiliated with Blizzard, and is not officially endorsed or ' +
-  'supported by Blizzard. Unspire is a fork of ShieldBattery and is not affiliated with or endorsed ' +
+  'supported by Blizzard. PsiLink is a fork of ShieldBattery and is not affiliated with or endorsed ' +
   'by the ShieldBattery project.'
 
 export const GETTING_STARTED = [
   {
     title: 'Install the launcher',
-    text: 'Install StarCraft: Remastered first, then run Unspire on the same PC. On Linux, leave Battle.net open, extract the ZIP and open Install Unspire.',
+    text: 'Install StarCraft: Remastered first, then run PsiLink on the same PC. On Linux, leave Battle.net open, extract the ZIP and open the installer inside.',
   },
   {
     title: 'Playing on the same network?',
@@ -92,7 +92,7 @@ export const FEATURES = [
       },
       {
         name: 'Connections',
-        text: 'Unspire encrypts connections. Servers signed by the Unspire authority need no extra certificate setup on players’ PCs.',
+        text: 'PsiLink encrypts connections. Servers signed by the PsiLink authority need no extra certificate setup on players’ PCs.',
       },
       {
         name: 'Friends',
@@ -100,7 +100,7 @@ export const FEATURES = [
       },
       {
         name: 'Updates',
-        text: 'When your server offers a new release, Unspire checks its signature and lets you update between games. The launcher reconnects after installation.',
+        text: 'When your server offers a new release, PsiLink checks its signature and lets you update between games. The launcher reconnects after installation.',
       },
     ],
   },
@@ -110,14 +110,14 @@ export const CREDITS = [
   {
     title: 'Built on ShieldBattery',
     intro:
-      'Unspire is a fork of ShieldBattery. Nearly everything in it, from the launcher and the ' +
+      'PsiLink is a fork of ShieldBattery. Nearly everything in it, from the launcher and the ' +
       "game DLL to the server, is the ShieldBattery project's work.",
     items: [
       {
         name: 'ShieldBattery',
         url: 'https://github.com/ShieldBattery/ShieldBattery',
         text:
-          'The community platform for StarCraft that Unspire is built from, by Travis Collins ' +
+          'The community platform for StarCraft that PsiLink is built from, by Travis Collins ' +
           '(tec27) and the ShieldBattery contributors.',
         license: 'MIT License, Copyright (c) 2016 Travis Collins',
       },
@@ -126,7 +126,7 @@ export const CREDITS = [
         url: 'https://github.com/ShieldBattery/ShieldBattery/blob/master/tools/SB_INIT_BINARY_LICENSE.txt',
         text:
           "ShieldBattery's prebuilt game loader, shipped unmodified with its notice, free, for " +
-          "use with Unspire's game DLL only.",
+          "use with PsiLink's game DLL only.",
         license: 'ShieldBattery sb_init Binary License',
       },
       {
@@ -150,7 +150,7 @@ export const CREDITS = [
         name: 'StarCraft: Remastered',
         url: 'https://starcraft.com',
         text:
-          'By Blizzard Entertainment. Unspire needs it installed and includes none of it. ' +
+          'By Blizzard Entertainment. PsiLink needs it installed and includes none of it. ' +
           'Minimap previews are drawn from its map data on your PC.',
         license: 'StarCraft is a registered trademark of Blizzard Entertainment, Inc.',
       },

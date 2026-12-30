@@ -26,7 +26,7 @@ export function defaultPageMetadata(context: PageMetadataContext): PageMetadata 
   return {
     url: context.canonicalHost,
     type: 'website',
-    title: 'Unspire',
+    title: 'PsiLink',
     description: 'Private multiplayer for StarCraft: Remastered.',
     image: defaultPageImage(context),
   }

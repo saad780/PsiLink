@@ -59,7 +59,7 @@ export function AppSystemSettings() {
           </SettingsSectionHeader>
           <CheckBox
             {...bindCheckable('runAppAtSystemStart')}
-            label={t('settings.app.system.runOnStartup', 'Run Unspire on system startup')}
+            label={t('settings.app.system.runOnStartup', 'Run PsiLink on system startup')}
             inputProps={{ tabIndex: 0 }}
           />
           <IndentedCheckBox
@@ -75,7 +75,7 @@ export function AppSystemSettings() {
           </SettingsSectionHeader>
           <CheckBox
             {...bindCheckable('quitOnClose')}
-            label={t('settings.app.system.quitOnClose', 'Quit Unspire when closing the window')}
+            label={t('settings.app.system.quitOnClose', 'Quit PsiLink when closing the window')}
             inputProps={{ tabIndex: 0 }}
           />
         </SectionContainer>
@@ -87,7 +87,7 @@ export function AppSystemSettings() {
             {...bindCheckable('minimizeWhilePlaying')}
             label={t(
               'settings.app.system.minimizeWhilePlaying',
-              'Minimize Unspire while a game is running',
+              'Minimize PsiLink while a game is running',
             )}
             inputProps={{ tabIndex: 0 }}
           />

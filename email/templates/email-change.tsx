@@ -6,7 +6,7 @@ import { EmailContainer, EmailHeading, EmailSignature, EmailText, SbEmail } from
 
 /** The subject line of this email, in the current language. */
 export function subject() {
-  return t('emailChange.title', 'Unspire Email Changed')
+  return t('emailChange.title', 'PsiLink Email Changed')
 }
 
 export default function EmailChange(props: EmailProps) {
@@ -21,7 +21,7 @@ export default function EmailChange(props: EmailProps) {
       preview={t(
         'emailChange.preview',
         'You are receiving this email because the email address for {{username}} on ' +
-          'Unspire has been changed.',
+          'PsiLink has been changed.',
         { username },
       )}>
       <EmailContainer>
@@ -32,7 +32,7 @@ export default function EmailChange(props: EmailProps) {
             <Trans t={t} i18nKey='emailChange.intro'>
               You are receiving this email because the email address for{' '}
               <span style={{ fontWeight: 500 }}>{{ username } as TransInterpolation}</span> on
-              Unspire has been changed. If you did not request this change, please contact the
+              PsiLink has been changed. If you did not request this change, please contact the
               server operator.
             </Trans>
           </EmailText>

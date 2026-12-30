@@ -78,7 +78,7 @@ export function ChannelsGuidePage() {
         'channel for everyone. Use the message’s menu to delete your own text messages ' +
         'or, if you have authority, moderate someone else’s.\n\nA channel kick or ban ' +
         'applies to that channel. It doesn’t by itself restrict someone from playing ' +
-        'games or using other channels on Unspire.',
+        'games or using other channels on PsiLink.',
     ),
     t(
       'chat.explainer.ownership',
@@ -96,7 +96,7 @@ export function ChannelsGuidePage() {
       defaultValue:
         '## Channel moderation and platform rules\n\nChannel owners and moderators ' +
         'look after their own communities. Follow the channel’s expectations as well as ' +
-        'the [Unspire platform rules]({{rulesUrl}}), which apply in every channel, ' +
+        'the [PsiLink platform rules]({{rulesUrl}}), which apply in every channel, ' +
         'including private ones.\n\nServer staff with channel moderation ' +
         'authority can intervene across channels, including moderating owners, renaming ' +
         'channels, and closing or deleting them. Platform enforcement can also include ' +

@@ -85,7 +85,7 @@ test('release.mjs publishes a manifest the app reads', () => {
     const run = (args: string[]) =>
       execFileSync('node', [script, ...args], { cwd: path.dirname(script), stdio: 'pipe' })
     run(['create-key', path.join(dir, 'key')])
-    const installer = path.join(dir, 'Unspire-setup-12.9.1.exe')
+    const installer = path.join(dir, 'PsiLink-setup-12.9.1.exe')
     writeFileSync(installer, 'installer')
     run(['publish', path.join(dir, 'key'), path.join(dir, 'updates'), installer, '--required'])
     const key = createPublicKey(readFileSync(path.join(dir, 'key', 'release.pub.pem')))

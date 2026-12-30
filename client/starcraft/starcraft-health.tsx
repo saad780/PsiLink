@@ -38,7 +38,7 @@ export function StarcraftHealthCheckupDialog({ onCancel, close }: CommonDialogPr
       <BodyLarge>
         {t(
           'starcraft.starcraftHealth.header',
-          'The following problems need to be corrected before you can play games on Unspire:',
+          'The following problems need to be corrected before you can play games on PsiLink:',
         )}
       </BodyLarge>
       {!pathValid ? (
@@ -61,7 +61,7 @@ export function StarcraftHealthCheckupDialog({ onCancel, close }: CommonDialogPr
                 Battle.net
               </a>
             </span>
-            . You may need to restart Unspire after installation.
+            . You may need to restart PsiLink after installation.
           </Trans>
         </p>
       ) : null}
@@ -69,14 +69,14 @@ export function StarcraftHealthCheckupDialog({ onCancel, close }: CommonDialogPr
         <div>
           <p>
             <Trans t={t} i18nKey='starcraft.starcraftHealth.starcraftVersionContents'>
-              Your StarCraft installation is out of date. Unspire supports installations of the
+              Your StarCraft installation is out of date. PsiLink supports installations of the
               latest Remastered version from Battle.net. Please install the{' '}
               <span>
                 <a href={STARCRAFT_DOWNLOAD_URL} target='_blank' rel='noreferrer noopener'>
                   latest version
                 </a>
               </span>{' '}
-              and restart Unspire.
+              and restart PsiLink.
             </Trans>
           </p>
         </div>

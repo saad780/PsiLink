@@ -1,11 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -5 98 21">
-  <g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="1.4">
-    <path d="M1 1 V13 H9 V1"/>
-    <path d="M16 13 V1 L24 13 V1"/>
-    <path d="M39 1 H31 V7 H39 V13 H31"/>
-    <path d="M46 13 V1 H54 V7 H46"/>
-    <path d="M70 13 V1 H78 V7 H70 M74.5 8.2 L78 13"/>
-    <path d="M93 1 H85 V13 H93 M85 7 H91"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 118 20">
+  <g fill="currentColor" fill-rule="evenodd">
+    <path d="M0 19V1H12L15 4V10L12 13H4V19ZM4 5V9H11V5Z"/>
+    <path d="M20 19V15H31V12H23L20 9V4L23 1H35V5H24V8H32L35 11V16L32 19Z"/>
+    <path d="M40 19V1H44V19ZM50 1H54V15H64V19H50ZM69 19V1H73V19Z"/>
+    <path d="M79 19V1H83L91 12V1H95V19H91L83 8V19Z"/>
+    <path d="M101 19V1H105V8H107L113 1H118L110.5 10 118 19H113L107 12H105V19Z"/>
   </g>
-  <path d="M60 14.2 L62.2 -4 L64.4 14.2 Z" fill="currentColor"/>
 </svg>

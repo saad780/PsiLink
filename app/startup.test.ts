@@ -7,7 +7,7 @@ const disableHardwareAcceleration = vi.hoisted(() => vi.fn())
 const appendSwitch = vi.hoisted(() => vi.fn())
 vi.mock('electron', () => ({ app: { disableHardwareAcceleration, commandLine: { appendSwitch } } }))
 vi.mock('electron-is-dev', () => ({ default: false }))
-vi.mock('./user-data-path', () => ({ getUserDataPath: () => 'Unspire' }))
+vi.mock('./user-data-path', () => ({ getUserDataPath: () => 'PsiLink' }))
 vi.mock('./single-instance', () => ({ default: vi.fn() }))
 
 let root: string

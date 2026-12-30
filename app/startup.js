@@ -19,7 +19,7 @@ if (isRunningUnderWine()) {
 }
 
 // Set a proper app name, since our build setup makes the one in our package.json innaccurate
-app.name = path.basename(getUserDataPath())
+app.name = path.basename(getUserDataPath()).replace(/^Unspire(?=-Local$|$)/i, 'PsiLink')
 
 // Ensure that it's only possible to open a single instance of the application in non-dev mode. If
 // someone tries to open two instances, we just focus the main window

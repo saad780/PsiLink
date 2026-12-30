@@ -717,7 +717,7 @@ export function ConnectedGameResultsPage({
         ) : null}
         {replayInfo && !IS_ELECTRON && window.SB_DEEP_LINK_SCHEME ? (
           <OutlinedButton
-            label={t('gameDetails.buttonOpenInApp', 'Open in Unspire')}
+            label={t('gameDetails.buttonOpenInApp', 'Open in PsiLink')}
             iconStart='open_in_new'
             onClick={() => {
               window.location.href = getGameDeepLink(

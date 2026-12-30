@@ -12,8 +12,8 @@ import { labelMedium } from '../styles/typography'
 export function warpFieldDescription(t: TFunction): string {
   return t(
     'lobbies.warpField.description',
-    "Apply Unspire's small, carefully tested set of fixes for gameplay issues. Replays of " +
-      'these games may not play back correctly outside of Unspire.',
+    "Apply PsiLink's small, carefully tested set of fixes for gameplay issues. Replays of " +
+      'these games may not play back correctly outside of PsiLink.',
   )
 }
 

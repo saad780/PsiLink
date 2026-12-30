@@ -107,7 +107,7 @@ func TestInstallAndRelaunch(t *testing.T) {
 	installer, launcher, icon = []byte("windows"), []byte("linux"), []byte("icon")
 	t.Cleanup(func() { installer, launcher, icon = nil, nil, nil })
 	local := "C:\\users\\안녕 world\\AppData\\Local"
-	exe := local + "\\Programs\\Unspire\\Unspire.exe"
+	exe := local + "\\Programs\\PsiLink\\PsiLink.exe"
 	profile := utf16.Encode([]rune("LocalAppData=" + local + "\r\n"))
 	data := make([]byte, 2*len(profile))
 	for i, unit := range profile {
@@ -125,8 +125,8 @@ case "$1" in
       cat profile
     elif [ "$2" = /S ]; then
       test "$(cat "$1")" = windows
-      mkdir -p "dosdevices/c:/users/안녕 world/AppData/Local/Programs/Unspire"
-      touch "dosdevices/c:/users/안녕 world/AppData/Local/Programs/Unspire/Unspire.exe"
+      mkdir -p "dosdevices/c:/users/안녕 world/AppData/Local/Programs/PsiLink"
+      touch "dosdevices/c:/users/안녕 world/AppData/Local/Programs/PsiLink/PsiLink.exe"
     else
       printf '%s\n' "$@" >args
     fi ;;
@@ -153,6 +153,20 @@ esac
 	if string(args) != exe+"\n--lan\n" {
 		t.Fatal(string(args))
 	}
+	// A previously installed launcher invokes Unspire.exe even after an in-app upgrade.
+	base := filepath.Join(e.Prefix, "dosdevices/c:/users/안녕 world/AppData/Local/Programs")
+	must(t, os.Rename(filepath.Join(base, "PsiLink"), filepath.Join(base, "Unspire")))
+	legacy := filepath.Join(base, "Unspire", "Unspire.exe")
+	current := filepath.Join(base, "Unspire", "PsiLink.exe")
+	must(t, os.Link(current, legacy))
+	for _, name := range []string{"PsiLink.exe", "Unspire.exe"} {
+		got, err := menu.installedPath()
+		must(t, err)
+		if got != local+"\\Programs\\Unspire\\"+name {
+			t.Fatal(got)
+		}
+		must(t, os.Remove(filepath.Join(base, "Unspire", name)))
+	}
 	for file, mode := range map[string]os.FileMode{"wine.json": 0600, "unspire": 0755} {
 		info, err := os.Stat(filepath.Join(home, "unspire", file))
 		must(t, err)
@@ -161,6 +175,11 @@ esac
 		}
 	}
 	entry := filepath.Join(home, "applications/org.unspire.Launcher.desktop")
+	desktop, err := os.ReadFile(entry)
+	must(t, err)
+	if !strings.Contains(string(desktop), "Name=PsiLink\n") {
+		t.Fatal(string(desktop))
+	}
 	if validator, err := exec.LookPath("desktop-file-validate"); err == nil {
 		if out, err := exec.Command(validator, entry).CombinedOutput(); err != nil {
 			t.Fatalf("%v: %s", err, out)

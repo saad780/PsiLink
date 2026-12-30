@@ -38,7 +38,7 @@ export default class SystemTray {
     readonly onLanClick: () => void,
   ) {
     this.systemTray = new Tray(NORMAL_ICON)
-    this.systemTray.setToolTip('Unspire')
+    this.systemTray.setToolTip('PsiLink')
     this.systemTray.setContextMenu(this.buildContextMenu())
     this.systemTray.on('click', this.onTrayClick)
   }
@@ -71,10 +71,10 @@ export default class SystemTray {
 
   displayHowToCloseHint = () => {
     const message =
-      'Unspire is running in the background. Right click the system tray icon to quit.'
+      'PsiLink is running in the background. Right click the system tray icon to quit.'
     this.systemTray.displayBalloon({
       icon: BALLOON_ICON,
-      title: 'Unspire',
+      title: 'PsiLink',
       content: message,
     })
   }

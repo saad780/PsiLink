@@ -24,11 +24,11 @@ const PROGRESS_INTERVAL_MS = 250
 const MAX_MANIFEST_BYTES = 64 * 1024
 
 export interface UnspireUpdaterOptions {
-  /** The origin of the server Unspire connected to, which offers updates at /updates/. */
+  /** The origin of the server PsiLink connected to, which offers updates at /updates/. */
   origin: string
   /** The session that trusts that server's certificate. */
   session: Session
-  /** Whether a game is running: installing closes Unspire, so it waits for the game to end. */
+  /** Whether a game is running: installing closes PsiLink, so it waits for the game to end. */
   inGame: () => boolean
   /** Tells the renderer where the update stands. */
   publish: (state: UnspireUpdateState) => void
@@ -41,8 +41,8 @@ function updateDir() {
 }
 
 /**
- * Finds, downloads and installs Unspire updates the connected server offers. An update is only
- * installed if its manifest is signed by the Unspire release key and the installer matches it.
+ * Finds, downloads and installs PsiLink updates the connected server offers. An update is only
+ * installed if its manifest is signed by the PsiLink release key and the installer matches it.
  */
 export class UnspireUpdater {
   private manifest: UpdateManifest | undefined
@@ -55,14 +55,14 @@ export class UnspireUpdater {
   constructor(private readonly options: UnspireUpdaterOptions) {}
 
   start() {
-    // An installed update leaves its installer behind, since it ran from there while Unspire was
+    // An installed update leaves its installer behind, since it ran from there while PsiLink was
     // closed. Clearing it here can't race a download: none starts before the first check.
     rm(updateDir(), { recursive: true, force: true }).catch(err => {
       logger.warning(`Couldn't remove an earlier update download: ${getErrorStack(err)}`)
     })
     const check = () => {
       this.check().catch(err => {
-        logger.error(`Error checking for an Unspire update: ${getErrorStack(err)}`)
+        logger.error(`Error checking for a PsiLink update: ${getErrorStack(err)}`)
       })
     }
     setTimeout(check, FIRST_CHECK_DELAY_MS)
@@ -97,21 +97,21 @@ export class UnspireUpdater {
       const body = await reply.text()
       const manifest = body.length <= MAX_MANIFEST_BYTES ? readUpdateManifest(body) : undefined
       if (!manifest) {
-        logger.warning('Ignoring an update manifest the Unspire release key did not sign')
+        logger.warning('Ignoring an update manifest the PsiLink release key did not sign')
         return
       }
       if (!isNewerVersion(manifest.version, app.getVersion())) return
       if (manifest.version === this.manifest?.version && manifest.sha512 === this.manifest.sha512) {
         return
       }
-      logger.info(`Unspire ${manifest.version} is available`)
+      logger.info(`PsiLink ${manifest.version} is available`)
       this.manifest = manifest
       this.installer = undefined
       this.phase = 'available'
       this.progress = undefined
       this.publishState()
     } catch (err) {
-      logger.warning(`Checking for an Unspire update failed: ${getErrorStack(err)}`)
+      logger.warning(`Checking for a PsiLink update failed: ${getErrorStack(err)}`)
     } finally {
       this.checking = false
     }
@@ -138,7 +138,7 @@ export class UnspireUpdater {
       this.publishState()
       await this.run(manifest, installer)
     } catch (err) {
-      logger.error(`Updating Unspire to ${manifest.version} failed: ${getErrorStack(err)}`)
+      logger.error(`Updating PsiLink to ${manifest.version} failed: ${getErrorStack(err)}`)
       this.phase = 'error'
       this.progress = undefined
       this.publishState()
@@ -196,12 +196,12 @@ export class UnspireUpdater {
   private async run(manifest: UpdateManifest, installer: string) {
     const script = path.join(path.dirname(installer), 'install.cmd')
     await writeFile(script, installScript(installer, process.execPath, process.argv.slice(1)))
-    logger.info(`Installing Unspire ${manifest.version} and starting it again`)
+    logger.info(`Installing PsiLink ${manifest.version} and starting it again`)
     spawn(process.env.ComSpec ?? 'cmd.exe', ['/d', '/c', script], {
       detached: true,
       stdio: 'ignore',
       windowsHide: true,
     }).unref()
-    this.options.quit(`installing Unspire ${manifest.version}`)
+    this.options.quit(`installing PsiLink ${manifest.version}`)
   }
 }

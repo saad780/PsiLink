@@ -6,7 +6,7 @@ import { EmailContainer, EmailHeading, EmailSignature, EmailText, SbEmail } from
 
 /** The subject line of this email, in the current language. */
 export function subject() {
-  return t('passwordReset.title', 'Unspire Password Reset')
+  return t('passwordReset.title', 'PsiLink Password Reset')
 }
 
 export default function PasswordReset(props: EmailProps) {
@@ -22,7 +22,7 @@ export default function PasswordReset(props: EmailProps) {
       preview={t(
         'passwordReset.preview',
         'You are receiving this email because someone requested a password reset for ' +
-          '{{username}} on Unspire.',
+          '{{username}} on PsiLink.',
         { username },
       )}>
       <EmailContainer>
@@ -33,7 +33,7 @@ export default function PasswordReset(props: EmailProps) {
             <Trans t={t} i18nKey='passwordReset.intro'>
               You are receiving this email because someone requested a password reset for{' '}
               <span style={{ fontWeight: 500 }}>{{ username } as TransInterpolation}</span> on
-              Unspire. If you didn't make this request, please ignore this email.
+              PsiLink. If you didn't make this request, please ignore this email.
             </Trans>
           </EmailText>
 

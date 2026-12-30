@@ -1,12 +1,12 @@
-# Unspire operator guide
+# PsiLink operator guide
 
-Unspire is a private multiplayer server and launcher for StarCraft: Remastered, built on [ShieldBattery](https://github.com/ShieldBattery/ShieldBattery). The server runs on Linux. Each player runs the same build on Windows or [Linux with Wine](../../tools/linux/README.md) alongside a separately installed StarCraft: Remastered. Each PC simulates the match. The server handles accounts, maps, lobbies, recordings and a [rally-point2](https://github.com/ShieldBattery/rally-point2) relay for game commands. Only the server needs incoming ports for this mode.
+PsiLink is a private multiplayer server and launcher for StarCraft: Remastered, built on [ShieldBattery](https://github.com/ShieldBattery/ShieldBattery). The server runs on Linux. Each player runs the same build on Windows or [Linux with Wine](../../tools/linux/README.md) alongside a separately installed StarCraft: Remastered. Each PC simulates the match. The server handles accounts, maps, lobbies, recordings and a [rally-point2](https://github.com/ShieldBattery/rally-point2) relay for game commands. Only the server needs incoming ports for this mode.
 
 ## Play on LAN
 
-Use the same Unspire release on each PC and connect to the same trusted local network. Each player needs their own supported StarCraft installation. LAN play runs without a private server, invitation or account.
+Use the same PsiLink release on each PC and connect to the same trusted local network. Each player needs their own supported StarCraft installation. LAN play runs without a private server, invitation or account.
 
-1. Choose **Play on LAN** in the launcher or its tray menu. If Windows asks, allow Unspire and its LAN helper on **Private** networks.
+1. Choose **Play on LAN** in the launcher or its tray menu. If Windows asks, allow PsiLink and its LAN helper on **Private** networks.
 2. One player picks **Host a game** and selects a standard melee map (SCM or SCX, up to 16 MB). Choose a map you can share. Anyone on the local subnet can see the lobby and join an open slot.
 3. The other players select **Join** beside the host, choose a race and click **Ready**. The host supplies the map automatically. After all guests are ready, the host selects **Start game**.
 
@@ -16,7 +16,7 @@ Discovery uses IPv4 multicast and broadcast on UDP 43762. Lobby and map traffic 
 
 ## Play
 
-1. Download **Unspire-Windows** or **Unspire-Linux** from the same successful [launcher workflow](../../.github/workflows/unspire.yml) run on the `rallyroom` branch. Extract the archive. On Linux, follow the [Battle.net setup steps](../../tools/linux/README.md). The installer replaces an existing RallyRoom installation and keeps its settings, saved servers and certificate files. The automated build is unsigned. Windows application control may prevent installation or game launch. Keep Windows security enabled.
+1. Download **PsiLink-Windows** or **PsiLink-Linux** from the same successful [launcher workflow](../../.github/workflows/unspire.yml) run on the `rallyroom` branch. Extract the archive. On Linux, follow the [Battle.net setup steps](../../tools/linux/README.md). The installer replaces an existing RallyRoom installation and keeps its settings, saved servers and certificate files. The automated build is unsigned. Windows application control may prevent installation or game launch. Keep Windows security enabled.
 2. Open the app, enter the operator's IPv4 address and connect over HTTPS. Use **Copy server address** to share the address privately. The launcher saves up to eight successful addresses on this PC. Accounts are kept separate by server.
 3. Create an account with a one-use invitation. The operator should create the first account, which has permission to grant administrative rights. A lobby join code and a registration invitation serve different purposes.
 4. Host a custom lobby. Choose a map that everyone has permission to use. The map picker and enlarged preview show playable slots for the selected game type and dimensions in tiles. The countdown shows the map image. Add players or computers and choose the usual match options. Use **Gameplay enhancements** when hosting or editing the lobby. Use Map Settings games keep the original controls.
@@ -30,7 +30,7 @@ On an ultrawide monitor, use **HD** graphics and leave **Pillarbox (4:3 aspect r
 | Control | Effect when enabled |
 | --- | --- |
 | Wider view | In HD, start at 1.5× width on a 16:9 screen. Ultrawide screens start farther out, up to 2×. At the width limit, or when the host disables wider view, you see less of the map vertically. Scroll down over the map to zoom out to 2× or up to return to 1×. The F10 readout shows the measured width. Small maps limit the maximum. |
-| F10 → Split console | Your race's console split into three pieces along the bottom: the minimap on the left, the status panel, portrait and APM count in the middle, and the command card on the right. The map runs between and behind them. They show SC:R's own console art, scaled down; turn on **Race art** to frame them in Unspire's own art for your race instead. On by default at 70%. Adjust it from 50% to 100% or turn it off; the choices are kept for later games. HD graphics only. |
+| F10 → Split console | Your race's console split into three pieces along the bottom: the minimap on the left, the status panel, portrait and APM count in the middle, and the command card on the right. The map runs between and behind them. They show SC:R's own console art, scaled down; turn on **Race art** to frame them in PsiLink's own art for your race instead. On by default at 70%. Adjust it from 50% to 100% or turn it off; the choices are kept for later games. HD graphics only. |
 | F10 → Options → Gameplay → Game timer | Show elapsed match time. With the split console, the clock appears at the top center of the map. You can click or drag through it. |
 | Drag over units | Select up to the lobby limit across the full width of the map view. Mobile units take priority in mixed boxes. |
 | Double-click a unit | Select your matching units on screen, up to the lobby limit of 12–48. |
@@ -61,7 +61,7 @@ The server enables email verification controls when all three Mailgun settings a
 
 ## Continue a recording
 
-This experimental feature extends [WillemKauf's replay work](https://github.com/WillemKauf/ShieldBattery/tree/2a711c8d6b01014f1d9fcd25914da6fbc423381c). It requires an Unspire recording with recovery enabled, its original game record, and access to the map. A continuation starts a new game and replays the recorded commands to a chosen frame. Use a frame before anyone left.
+This experimental feature extends [WillemKauf's replay work](https://github.com/WillemKauf/ShieldBattery/tree/2a711c8d6b01014f1d9fcd25914da6fbc423381c). It requires a PsiLink recording with recovery enabled, its original game record, and access to the map. A continuation starts a new game and replays the recorded commands to a chosen frame. Use a frame before anyone left.
 
 * Against computers, open the replay inspector, choose **Take control**, select the time, and start in your original seat.
 * For multiplayer, use **Take control** to get a command of the form `/resume <gameId> <frame>`. Recreate the lobby with the same host, players, seats, teams, races, computers, map, alliance settings and simulation options. Enable recovery. Use a game without observers. Everyone marks ready and the host enters the command in lobby chat. The server checks the seats, chooses its stored recording and distributes the same file hash, seed and frame to everyone.
@@ -91,9 +91,9 @@ Set `LAN_IPV4` to a local IPv4 address assigned to the server. Bootstrap runs on
 
 Use a reachable public IPv4 address. If the server is behind a router, forward **TCP 443** and **UDP 14900** to its fixed LAN address. These are the gateway and the game relay. Keep the database, coordinator and monitoring ports private. Carrier-grade NAT requires arranging a reachable public address with the ISP. Clients on the same LAN as the server need a router that permits connections to its public address from inside.
 
-#### Option A — Unspire authority
+#### Option A — PsiLink authority
 
-Unspire 12.8.0 and later trust any server certificate the Unspire authority signed, so players only enter the server IP: no certificate file, no fingerprint check. The authority's public certificate ships in the app (`app/unspire-authority.ts`); its key stays with the operator who holds it. Issue the gateway's certificate from that key for each address players connect to, then reload the gateway:
+Clients from version 12.8.0 onward trust any server certificate the PsiLink authority signed, so players only enter the server IP: no certificate file, no fingerprint check. The authority's public certificate ships in the app (`app/unspire-authority.ts`); its key stays with the operator who holds it. Issue the gateway's certificate from that key for each address players connect to, then reload the gateway:
 
 ```sh
 node deployment/unspire/authority.mjs issue "$AUTHORITY_DIR" "$RR_INSTANCE/tls" "$PUBLIC_IPV4"
@@ -111,7 +111,7 @@ node deployment/unspire/private-certificate.mjs "$RR_INSTANCE" "$PUBLIC_IPV4"
 unspire_compose up -d --force-recreate coordinator relay graphql web gateway
 ```
 
-Give each player **only** the public file named after the address, e.g. `192.0.2.1.der`. The player should compare its SHA-256 fingerprint with the operator through an independent trusted channel. On Windows use `Get-FileHash -Algorithm SHA256`. Put the verified file in `%USERPROFILE%\.unspire\` with its original name (files already in `%USERPROFILE%\.rallyroom\` keep working). Keep it out of the Windows certificate store. Restart Unspire and enter the server IP. Replace the file if the address or certificate changes and before the 180-day expiration. The app checks the exact leaf certificate, address and validity period. Delete the per-IP file to return to the Unspire authority and ordinary public trust.
+Give each player **only** the public file named after the address, e.g. `192.0.2.1.der`. The player should compare its SHA-256 fingerprint with the operator through an independent trusted channel. On Windows use `Get-FileHash -Algorithm SHA256`. Put the verified file in `%USERPROFILE%\.psilink\` with its original name (files already in `%USERPROFILE%\.unspire\` or `%USERPROFILE%\.rallyroom\` keep working). Keep it out of the Windows certificate store. Restart PsiLink and enter the server IP. Replace the file if the address or certificate changes and before the 180-day expiration. The app checks the exact leaf certificate, address and validity period. Delete the per-IP file to return to the PsiLink authority and ordinary public trust.
 
 #### Option C — Public certificate
 
@@ -131,13 +131,16 @@ Renew before expiry. Repeat the configuration command on renewal. When the IP is
 
 Each release uses one client version on both platforms. The Linux ZIP includes the same Windows installer the server distributes to connected clients. Publish both website downloads for the same version and commit before advancing the signed update feed. The Linux desktop launcher stays in place when the client updates inside Wine.
 
-Unspire 12.9.0 and later update themselves from the server they connect to. They check `https://<server>/updates/update.json` when they connect and every 30 minutes, and when a later release is there they offer it: **Update now** downloads the installer, checks it, installs it, and opens Unspire again connected to the same server. **Later** leaves a small download mark next to the version number in the title bar that brings the offer back. An update never starts during a game.
+Clients from version 12.9.0 onward update themselves from the server they connect to. They check `https://<server>/updates/update.json` when they connect and every 30 minutes, and when a later release is there they offer it: **Update now** downloads the installer, checks it, installs it, and opens PsiLink again connected to the same server. **Later** leaves a small download mark next to the version number in the title bar that brings the offer back. An update never starts during a game.
 
 The app installs only releases signed by the release key whose public half it ships (`app/unspire-release-key.ts`), so a server can't push software to the players who connect to it. Keep the release key with the operator who builds releases, out of Git and apart from the server certificate authority. Publish a built installer into the directory the gateway serves at `/updates/`:
 
 ```sh
-node deployment/unspire/release.mjs publish "$RELEASE_KEY_DIR" "$RR_INSTANCE/updates" dist/Unspire-setup-<version>.exe
+node deployment/unspire/release.mjs publish "$RELEASE_KEY_DIR" "$RR_INSTANCE/updates" dist/PsiLink-setup-<version>.exe
 ```
+
+The signed manifest and the copy served under `/updates/` keep the original Unspire identifiers.
+Existing clients validate both names. Keep the same signing key, authority and server addresses.
 
 Add `--required` for a release players must install before they keep playing: the offer then has no **Later**. `publish` keeps the previous installer and removes older ones. A fork that builds its own releases creates its own key with `node deployment/unspire/release.mjs create-key "$RELEASE_KEY_DIR"` and puts the public key it prints in `app/unspire-release-key.ts`.
 

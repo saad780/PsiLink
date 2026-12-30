@@ -1,4 +1,4 @@
-name: Unspire launcher
+name: PsiLink launcher
 on:
   push:
     branches: [rallyroom]
@@ -50,13 +50,13 @@ jobs:
       - name: Check both release builds
         run: node game/gates.mjs --build --only clippy-release,clippy-release-x86
       - name: Package local installer
-        run: corepack pnpm run dist:unspire
+        run: corepack pnpm run dist:psilink
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - uses: actions/upload-artifact@v4
         with:
-          name: Unspire-Windows
-          path: dist/Unspire-setup-*.exe
+          name: PsiLink-Windows
+          path: dist/PsiLink-setup-*.exe
           if-no-files-found: error
 
   linux:
@@ -72,17 +72,17 @@ jobs:
           cache: false
       - uses: actions/download-artifact@v4
         with:
-          name: Unspire-Windows
+          name: PsiLink-Windows
           path: dist
       - name: Test and package the Linux installer
         run: |
           (cd tools/linux && go test ./... && go vet ./...)
-          setup=(dist/Unspire-setup-*.exe)
+          setup=(dist/PsiLink-setup-*.exe)
           test "${#setup[@]}" = 1
-          version=${setup[0]#dist/Unspire-setup-}
-          tools/linux/build.sh "${setup[0]}" "dist/Unspire-Linux-${version%.exe}.zip"
-          unzip dist/Unspire-Linux-*.zip
-          test -x 'Install Unspire'
+          version=${setup[0]#dist/PsiLink-setup-}
+          tools/linux/build.sh "${setup[0]}" "dist/PsiLink-Linux-${version%.exe}.zip"
+          unzip dist/PsiLink-Linux-*.zip
+          test -x 'Install PsiLink'
       - name: Install Wine for the 32-bit installer and 64-bit client
         run: |
           sudo dpkg --add-architecture i386
@@ -91,23 +91,23 @@ jobs:
       - name: Check a fresh install and a silent update in Wine
         timeout-minutes: 8
         env:
-          WINEPREFIX: ${{ runner.temp }}/Unspire test
+          WINEPREFIX: ${{ runner.temp }}/PsiLink test
           WINEDLLOVERRIDES: mscoree,mshtml=
           WINEDEBUG: -all
         run: |
           xvfb-run -a bash -eu <<'SH'
           wine cmd.exe /c ver
           wineserver -w
-          './Install Unspire' --prefix "$WINEPREFIX" --wine "$(command -v wine)" --check
+          './Install PsiLink' --prefix "$WINEPREFIX" --wine "$(command -v wine)" --check
           for mode in fresh update; do
-            installer=("$PWD"/dist/Unspire-setup-*.exe /S)
+            installer=("$PWD"/dist/PsiLink-setup-*.exe /S)
             if [[ $mode == update ]]; then installer+=(--updated); fi
             wine "${installer[@]}"
-            test -s "$WINEPREFIX/drive_c/users/$USER/AppData/Local/Programs/Unspire/Unspire.exe"
+            test -s "$WINEPREFIX/drive_c/users/$USER/AppData/Local/Programs/PsiLink/PsiLink.exe"
           done
           SH
       - uses: actions/upload-artifact@v4
         with:
-          name: Unspire-Linux
-          path: dist/Unspire-Linux-*.zip
+          name: PsiLink-Linux
+          path: dist/PsiLink-Linux-*.zip
           if-no-files-found: error

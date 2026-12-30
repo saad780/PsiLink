@@ -172,7 +172,7 @@ export function StarcraftInstallation({
     title = t('settings.game.starcraft.installation.outdated', 'This installation is out of date')
     help = t(
       'settings.game.starcraft.installation.outdatedHelp',
-      'Update StarCraft: Remastered in the Battle.net app, then restart Unspire.',
+      'Update StarCraft: Remastered in the Battle.net app, then restart PsiLink.',
     )
   } else {
     title = t('settings.game.starcraft.installation.notFound', 'StarCraft: Remastered not found')
@@ -184,7 +184,7 @@ export function StarcraftInstallation({
         )
       : t(
           'settings.game.starcraft.installation.notFoundHelp',
-          'Unspire needs an up-to-date installation of StarCraft: Remastered. Detect it ' +
+          'PsiLink needs an up-to-date installation of StarCraft: Remastered. Detect it ' +
             "automatically, or choose the folder it's installed in.",
         )
   }

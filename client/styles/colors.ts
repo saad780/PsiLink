@@ -91,7 +91,7 @@ const colorNegative = '#e66060'
 const colorNegativeInvert = '#ae061a'
 
 /**
- * Unspire's second brand color, the cyan the mark's spires rise into. For highlights that need to
+ * PsiLink's second brand color, the cyan the mark's spires rise into. For highlights that need to
  * stand apart from the violet primary: the wordmark's accent, eyebrow labels, key hints.
  */
 export const colorAccent = '#7ef0ff'
@@ -173,7 +173,7 @@ export const THEME_CSS = css`
 
   /*
    * The interaction accent (active tabs, focus rings, links, selections) keeps its upstream name
-   * but follows Unspire's cyan. The amber ramp itself stays gold, for things that mean gold.
+   * but follows PsiLink's cyan. The amber ramp itself stays gold, for things that mean gold.
    */
   --theme-amber: ${colorAccent};
   --theme-on-amber: #06262c;

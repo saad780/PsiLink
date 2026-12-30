@@ -97,7 +97,7 @@ export function SystemBar() {
       <SizeLeft />
       <SizeRight />
       <LeftSide>
-        <Lockup role='img' aria-label='Unspire'>
+        <Lockup role='img' aria-label='PsiLink'>
           <Mark aria-hidden={true} />
           <Wordmark aria-hidden={true} />
         </Lockup>

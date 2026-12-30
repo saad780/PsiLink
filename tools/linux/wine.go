@@ -130,7 +130,7 @@ func discover(proc string) (environment, error) {
 
 func (e environment) validate() error {
 	if !filepath.IsAbs(e.Wine) || syscall.Access(e.Wine, 1) != nil || !exists(e.Wine) {
-		return errors.New("The Wine runner is missing. Open Battle.net and run Unspire setup again.")
+		return errors.New("The Wine runner is missing. Open Battle.net and run PsiLink setup again.")
 	}
 	drive, err := os.Stat(filepath.Join(e.Prefix, "drive_c"))
 	registry, regErr := os.Open(filepath.Join(e.Prefix, "system.reg"))
@@ -144,7 +144,7 @@ func (e environment) validate() error {
 	var header [1024]byte
 	n, err := registry.Read(header[:])
 	if err != nil || !bytes.Contains(header[:n], []byte("#arch=win64")) {
-		return errors.New("Unspire needs a 64-bit Wine environment.")
+		return errors.New("PsiLink needs a 64-bit Wine environment.")
 	}
 	return nil
 }
@@ -191,11 +191,14 @@ func (e environment) installedPath() (string, error) {
 		if !strings.EqualFold(name, "LOCALAPPDATA") || len(value) < 3 || value[1:3] != `:\` {
 			continue
 		}
-		exe := value + `\Programs\Unspire\Unspire.exe`
-		path := filepath.Join(e.Prefix, "dosdevices", strings.ToLower(exe[:2]), strings.ReplaceAll(exe[3:], `\`, "/"))
-		if exists(path) {
-			return exe, nil
+		// Upgrades keep the original directory so saved shortcuts keep working.
+		for _, rel := range []string{`PsiLink\PsiLink.exe`, `Unspire\PsiLink.exe`, `Unspire\Unspire.exe`} {
+			exe := value + `\Programs\` + rel
+			path := filepath.Join(e.Prefix, "dosdevices", strings.ToLower(exe[:2]), strings.ReplaceAll(exe[3:], `\`, "/"))
+			if exists(path) {
+				return exe, nil
+			}
 		}
 	}
-	return "", errors.New("Unspire was not found in this Wine profile. Open Battle.net and run setup again.")
+	return "", errors.New("PsiLink was not found in this Wine profile. Open Battle.net and run setup again.")
 }

@@ -52,7 +52,7 @@ export function Download() {
   return (
     <Root>
       <IntroSection>
-        <Blurb>{t('clientDownload.blurb', 'Download the Unspire client to:')}</Blurb>
+        <Blurb>{t('clientDownload.blurb', 'Download the PsiLink client to:')}</Blurb>
         <FeatureList>
           <li>{t('clientDownload.playGames', 'Play games')}</li>
           <li>{t('clientDownload.watchReplays', 'Watch replays')}</li>

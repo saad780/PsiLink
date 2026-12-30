@@ -6,7 +6,7 @@ import { makeSbMapId } from '../../../common/maps'
 import { makeSbUserId } from '../../../common/users/sb-user-id'
 import { matchesOriginalGame } from './recovery'
 
-describe('Unspire recording recovery', () => {
+describe('PsiLink recording recovery', () => {
   const original: LobbyGameConfig = {
     gameSource: GameSource.Lobby,
     gameSourceExtra: { host: makeSbUserId(7), enhancements: CASUAL },

@@ -63,7 +63,7 @@ const Fill = styled.span<{ $scale: number }>`
 `
 
 /**
- * A small mark in the system bar while an Unspire update is waiting, downloading or failed to
+ * A small mark in the system bar while a PsiLink update is waiting, downloading or failed to
  * download. Clicking it opens the update prompt again.
  */
 export function UpdateIndicator() {
@@ -78,20 +78,20 @@ export function UpdateIndicator() {
   let label: string
   switch (phase) {
     case 'downloading':
-      label = t('clientUpdate.indicator.downloading', 'Downloading Unspire {{version}}…', {
+      label = t('clientUpdate.indicator.downloading', 'Downloading PsiLink {{version}}…', {
         version,
       })
       break
     case 'installing':
-      label = t('clientUpdate.indicator.installing', 'Installing Unspire {{version}}…', {
+      label = t('clientUpdate.indicator.installing', 'Installing PsiLink {{version}}…', {
         version,
       })
       break
     case 'error':
-      label = t('clientUpdate.indicator.error', "Unspire {{version}} didn't download", { version })
+      label = t('clientUpdate.indicator.error', "PsiLink {{version}} didn't download", { version })
       break
     default:
-      label = t('clientUpdate.indicator.available', 'Unspire {{version}} is available', {
+      label = t('clientUpdate.indicator.available', 'PsiLink {{version}} is available', {
         version,
       })
   }

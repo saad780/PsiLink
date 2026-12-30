@@ -30,7 +30,11 @@ import { container } from 'tsyringe'
 import { URL } from 'url'
 import swallowNonBuiltins from '../common/async/swallow-non-builtins'
 
-import { DEEP_LINK_SCHEMES, LEGACY_DEEP_LINK_SCHEMES } from '../common/deep-links'
+import {
+  DEEP_LINK_SCHEMES,
+  LEGACY_DEEP_LINK_SCHEMES,
+  UNSPIRE_DEEP_LINK_SCHEMES,
+} from '../common/deep-links'
 import { getErrorStack } from '../common/errors'
 import { FsDirent, TwitchOauthFlowResult, TypedIpcMain, TypedIpcSender } from '../common/ipc'
 import { LocalSettings } from '../common/settings/local-settings'
@@ -125,11 +129,12 @@ app
 
 // Kept from the RallyRoom name: Windows ties taskbar pins and notification settings to this id.
 const modelId = 'org.rallyroom.client'
-/**
- * The deep-link schemes this app registers and opens: its own, then the one RallyRoom-named builds
- * registered, so links made for those keep opening.
- */
-const deepLinkSchemes = [DEEP_LINK_SCHEMES.production, LEGACY_DEEP_LINK_SCHEMES.production]
+// Windows can still deliver invitations made before either rename.
+const deepLinkSchemes = [
+  DEEP_LINK_SCHEMES.production,
+  UNSPIRE_DEEP_LINK_SCHEMES.production,
+  LEGACY_DEEP_LINK_SCHEMES.production,
+]
 setAppId(modelId)
 app.setAppUserModelId(modelId)
 
@@ -326,7 +331,7 @@ const TWITCH_OAUTH_RESULT_PAGE = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Unspire</title>
+<title>PsiLink</title>
 <style>
   html, body { margin: 0; height: 100%; }
   body { display: flex; align-items: center; justify-content: center;
@@ -338,7 +343,7 @@ const TWITCH_OAUTH_RESULT_PAGE = `<!doctype html>
 </head>
 <body>
   <div class="card">
-    <h1>Return to Unspire</h1>
+    <h1>Return to PsiLink</h1>
     <p>You can close this browser tab now.</p>
   </div>
 </body>
@@ -701,7 +706,7 @@ function setupIpc(localSettings: LocalSettingsManager, scrSettings: ScrSettingsM
   })
   ipcMain.on('updaterQuitAndInstall', () => {
     updater?.install().catch(err => {
-      logger.error(`Error installing an Unspire update: ${getErrorStack(err)}`)
+      logger.error(`Error installing a PsiLink update: ${getErrorStack(err)}`)
     })
   })
 
@@ -1396,7 +1401,7 @@ async function createWindow() {
     frame: false,
     transparent: false,
     show: false,
-    title: 'Unspire',
+    title: 'PsiLink',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       additionalArguments: [
@@ -1709,8 +1714,8 @@ async function startRallyRoom() {
       logger.error(`Error initializing: ${err.stack ?? err}`)
       console.error(err)
       dialog.showErrorBox(
-        'Unspire Error',
-        `There was an error initializing Unspire: ${err.message}\n${err.stack}`,
+        'PsiLink Error',
+        `There was an error initializing PsiLink: ${err.message}\n${err.stack}`,
       )
       quitApp('initialization error')
     })
@@ -1720,7 +1725,7 @@ app
   .then(startRallyRoom)
   .catch(err => {
     logger.error(`Startup failed: ${getErrorStack(err)}`)
-    dialog.showErrorBox('Unspire', 'Could not open the server picker.')
+    dialog.showErrorBox('PsiLink', 'Could not open the server picker.')
     app.quit()
   })
 app.on('window-all-closed', () => {
@@ -1739,8 +1744,8 @@ app.on('activate', () => {
       logger.error('Error creating window: ' + (err.stack ?? err))
       console.error(err)
       dialog.showErrorBox(
-        'Unspire Error',
-        `There was an error initializing Unspire: ${err.message}\n${err.stack}`,
+        'PsiLink Error',
+        `There was an error initializing PsiLink: ${err.message}\n${err.stack}`,
       )
       quitApp('window creation error')
     })

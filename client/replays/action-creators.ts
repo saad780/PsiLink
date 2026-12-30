@@ -48,7 +48,7 @@ async function setGameConfig(
 
   const localUser: SbUser = {
     id: user?.id ?? makeSbUserId(0),
-    name: user?.name ?? 'Unspire User',
+    name: user?.name ?? 'PsiLink User',
     created: user?.created ?? 0,
   }
 

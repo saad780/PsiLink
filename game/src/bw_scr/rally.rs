@@ -1028,7 +1028,7 @@ impl Controls {
             return Some(panel);
         }
         let before = self.enabled;
-        let window = egui::Window::new("Unspire")
+        let window = egui::Window::new("PsiLink")
             .id(egui::Id::new("rally-controls"))
             .anchor(egui::Align2::LEFT_CENTER, [14.0, 0.0])
             .resizable(false)

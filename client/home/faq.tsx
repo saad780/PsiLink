@@ -167,17 +167,17 @@ export function Faq() {
     {
       question: t(
         'landing.faq.supportedStarcraftVersionQuestion',
-        'What version of StarCraft does Unspire support?',
+        'What version of StarCraft does PsiLink support?',
       ),
       answer: (
         <p key='p1'>
           <Trans t={t} i18nKey='landing.faq.supportedStarcraftVersionAnswer'>
-            Unspire supports the latest version of StarCraft: Remastered. You can download the free
+            PsiLink supports the latest version of StarCraft: Remastered. You can download the free
             version of StarCraft: Remastered from the{' '}
             <a href={STARCRAFT_DOWNLOAD_URL} target='_blank' rel='nofollow noreferrer noopener'>
               Battle.net launcher
             </a>
-            . Any purchased addons (such as HD graphics) will be usable on Unspire.
+            . Any purchased addons (such as HD graphics) will be usable on PsiLink.
           </Trans>
         </p>
       ),
@@ -185,12 +185,12 @@ export function Faq() {
     {
       question: t(
         'landing.faq.officialSupportQuestion',
-        'Is Unspire developed with the support of Blizzard?',
+        'Is PsiLink developed with the support of Blizzard?',
       ),
       answer: (
         <p key='p1'>
           <Trans t={t} i18nKey='landing.faq.officialSupportAnswer'>
-            No, Unspire is a project developed by passionate community members, and has no official
+            No, PsiLink is a project developed by passionate community members, and has no official
             support or acknowledgement from Blizzard.
           </Trans>
         </p>
@@ -199,7 +199,7 @@ export function Faq() {
     {
       question: t(
         'landing.faq.systemRequirementsQuestion',
-        'What are the system requirements to play on Unspire?',
+        'What are the system requirements to play on PsiLink?',
       ),
       answer: (
         <Trans t={t} i18nKey='landing.faq.systemRequirementsAnswer'>
@@ -232,14 +232,14 @@ export function Faq() {
           <Trans t={t} i18nKey='landing.faq.hotkeyCustomizationAnswer'>
             Yes, we support customized hotkeys, but we do not currently have a hotkey editor. If you
             want to use customized hotkeys, launch StarCraft: Remastered through the Blizzard
-            launcher and customize them there first. After doing so, future launches through Unspire
+            launcher and customize them there first. After doing so, future launches through PsiLink
             will use those hotkeys.
           </Trans>
         </span>
       ),
     },
     {
-      question: t('landing.faq.linuxSupportQuestion', 'Does Unspire work on Linux or MacOS?'),
+      question: t('landing.faq.linuxSupportQuestion', 'Does PsiLink work on Linux or MacOS?'),
       answer: (
         <Trans t={t} i18nKey='landing.faq.linuxSupportAnswer'>
           <p key='p1'>This is not currently something that we have official support for.</p>

@@ -34,7 +34,7 @@ export function RulesUpdateNotificationUi({
       text={
         <span>
           <Trans t={t} i18nKey='rules.updateNotification'>
-            Unspire's{' '}
+            PsiLink's{' '}
             <a
               href='#'
               onClick={e => {

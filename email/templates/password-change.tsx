@@ -6,7 +6,7 @@ import { EmailContainer, EmailHeading, EmailSignature, EmailText, SbEmail } from
 
 /** The subject line of this email, in the current language. */
 export function subject() {
-  return t('passwordChange.title', 'Unspire Password Changed')
+  return t('passwordChange.title', 'PsiLink Password Changed')
 }
 
 export default function PasswordChange(props: EmailProps) {
@@ -20,7 +20,7 @@ export default function PasswordChange(props: EmailProps) {
       title={title}
       preview={t(
         'passwordChange.preview',
-        'You are receiving this email because the password for {{username}} on Unspire has ' +
+        'You are receiving this email because the password for {{username}} on PsiLink has ' +
           'been changed.',
         { username },
       )}>
@@ -32,7 +32,7 @@ export default function PasswordChange(props: EmailProps) {
             <Trans t={t} i18nKey='passwordChange.intro'>
               You are receiving this email because the password for{' '}
               <span style={{ fontWeight: 500 }}>{{ username } as TransInterpolation}</span> on
-              Unspire has been changed.
+              PsiLink has been changed.
             </Trans>
           </EmailText>
 

@@ -89,12 +89,12 @@ static CLIENT: LazyLock<HyperClient> = LazyLock::new(|| {
     Client::builder(TokioExecutor::new()).build(https)
 });
 
-// A private server's certificate is trusted when the Unspire authority signed it, or when it is the
+// A private server's certificate is trusted when the PsiLink authority signed it, or when it is the
 // certificate placed for this IP (or, with none placed, one the public authorities vouch for).
 // rustls still validates the IP, validity and server authentication on every new connection.
 static PRIVATE_SERVER: OnceLock<(Uri, HyperClient)> = OnceLock::new();
 
-/// The source the app reads the Unspire authority's certificate from, so the launcher and the game
+/// The source the app reads the PsiLink authority's certificate from, so the launcher and the game
 /// always trust the same authority.
 const UNSPIRE_AUTHORITY_SOURCE: &str = include_str!("../../app/unspire-authority.ts");
 
@@ -112,7 +112,7 @@ fn pem_certificate(text: &str) -> Option<Vec<u8>> {
     base64::engine::general_purpose::STANDARD.decode(body).ok()
 }
 
-/// What a private server's certificate is checked against: the Unspire authority, which vouches for
+/// What a private server's certificate is checked against: the PsiLink authority, which vouches for
 /// any server it signed, and the certificate placed for the server (`pinned`) or, with none placed,
 /// the public authorities. `None` if the placed certificate can't be used.
 fn private_roots(pinned: Option<Vec<u8>>) -> Option<RootCertStore> {
@@ -129,7 +129,7 @@ fn private_roots(pinned: Option<Vec<u8>>) -> Option<RootCertStore> {
     let authority = pem_certificate(UNSPIRE_AUTHORITY_SOURCE)
         .is_some_and(|der| store.add(CertificateDer::from(der)).is_ok());
     if !authority {
-        error!("Invalid Unspire authority certificate");
+        error!("Invalid PsiLink authority certificate");
     }
     Some(store)
 }
@@ -152,7 +152,7 @@ pub fn configure_private_server(origin: &str, route: Option<std::net::Ipv4Addr>)
     // trust the same certificate.
     let home = std::path::PathBuf::from(home);
     let mut cert = None;
-    for folder in [".unspire", ".rallyroom"] {
+    for folder in [".psilink", ".unspire", ".rallyroom"] {
         match std::fs::read(home.join(folder).join(format!("{host}.der"))) {
             Ok(bytes) => {
                 cert = Some(bytes);
@@ -579,7 +579,7 @@ mod authority_tests {
 
     use super::*;
 
-    /// A server certificate the real Unspire authority signed for a documentation address, in the
+    /// A server certificate the real PsiLink authority signed for a documentation address, in the
     /// profile deployment/unspire/authority.mjs issues. Valid from 2026-12-20 to 2028-12-19.
     fn sample_server() -> CertificateDer<'static> {
         CertificateDer::from(

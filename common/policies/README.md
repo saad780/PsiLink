@@ -1,6 +1,6 @@
 # policies
 
-These are the policies of a private Unspire server: short, and written for a
+These are the policies of a private PsiLink server: short, and written for a
 server one person runs for the players they invite. An operator whose server
 works differently should change them to match.
 

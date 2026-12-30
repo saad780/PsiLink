@@ -644,7 +644,7 @@ export function ReportChatTranscript({
       <ReportStatusText>
         {t(
           'gameDetails.chatTranscript.appOnly',
-          'The chat transcript is only available in the Unspire app.',
+          'The chat transcript is only available in the PsiLink app.',
         )}
       </ReportStatusText>
     )

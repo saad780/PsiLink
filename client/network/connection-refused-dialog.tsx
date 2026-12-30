@@ -31,7 +31,7 @@ function ClientVerificationFailedContent() {
   return (
     <BodyLarge>
       <Trans t={t} i18nKey='network.clientVerification.failedContents'>
-        This copy of Unspire couldn't be verified, so it can't connect. Please download the latest
+        This copy of PsiLink couldn't be verified, so it can't connect. Please download the latest
         version from <DownloadLink>our website</DownloadLink> and reinstall it.
       </Trans>
     </BodyLarge>
@@ -44,7 +44,7 @@ function ClientUpdateRequiredContent() {
   return (
     <BodyLarge>
       <Trans t={t} i18nKey='network.clientUpdate.requiredContents'>
-        This version of Unspire is out of date, so it can't connect. Please download the latest
+        This version of PsiLink is out of date, so it can't connect. Please download the latest
         version from <DownloadLink>our website</DownloadLink>.
       </Trans>
     </BodyLarge>
@@ -65,7 +65,7 @@ export function showSessionReplaced() {
       i18n.t('network.sessionReplaced.title', 'Signed in elsewhere'),
       i18n.t(
         'network.sessionReplaced.message',
-        'Your account connected to Unspire in another window or on another computer. Sign in again to play here.',
+        'Your account connected to PsiLink in another window or on another computer. Sign in again to play here.',
       ),
     ),
   )
@@ -75,7 +75,7 @@ export function showSessionReplaced() {
 export function showConnectionRefused(refusal: SiteConnectionRefusal) {
   if (refusal === 'clientVerification') {
     open(
-      i18n.t('network.clientVerification.failedTitle', "Couldn't verify Unspire"),
+      i18n.t('network.clientVerification.failedTitle', "Couldn't verify PsiLink"),
       <ClientVerificationFailedContent />,
     )
     return

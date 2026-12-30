@@ -45,7 +45,7 @@ static FALLBACK_SAVE: Mutex<Option<PathBuf>> = Mutex::new(None);
 
 /// Appended to the autosave's name for the file it's written to when `LastReplay.rep` can't be
 /// replaced.
-const FALLBACK_NAME_SUFFIX: &str = " (Unspire)";
+const FALLBACK_NAME_SUFFIX: &str = " (PsiLink)";
 
 /// The file the most recent replay autosave went to in place of `LastReplay.rep`, if it went to
 /// one. SC:R copies `LastReplay.rep` into its autosave folder after saving, so that copy has to be
@@ -397,7 +397,7 @@ mod tests {
     #[test]
     fn probe_leaves_no_file_behind() {
         let dir = TempDir::new();
-        let path = dir.join("LastReplay (Unspire).rep");
+        let path = dir.join("LastReplay (PsiLink).rep");
 
         probe_writable(&path).unwrap();
 
@@ -407,7 +407,7 @@ mod tests {
     #[test]
     fn probe_fails_where_no_file_can_be_created() {
         let dir = TempDir::new();
-        let path = dir.join("missing folder").join("LastReplay (Unspire).rep");
+        let path = dir.join("missing folder").join("LastReplay (PsiLink).rep");
 
         assert!(probe_writable(&path).is_err());
     }

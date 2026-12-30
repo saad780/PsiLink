@@ -132,7 +132,7 @@ export function BugReportDialog(props: CommonDialogProps) {
           <LogUploadDescription>
             {t(
               'bugReport.logUploadDescription',
-              'Your bug report will include Unspire logs from your machine to help ' +
+              'Your bug report will include PsiLink logs from your machine to help ' +
                 'diagnose the issue. Logs may be kept for up to 30 days and are viewable only by ' +
                 'server staff.',
             )}

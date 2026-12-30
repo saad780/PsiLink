@@ -535,7 +535,7 @@ interface IpcRendererSendables {
   rendererReady: () => void
 
   updaterGetState: () => void
-  /** Downloads the available update if needed, then installs it and starts Unspire again. */
+  /** Downloads the available update if needed, then installs it and starts PsiLink again. */
   updaterQuitAndInstall: () => void
 
   userAttentionRequired: () => void
@@ -651,7 +651,7 @@ interface IpcMainSendables {
   settingsLocalChanged: (settings: Readonly<Partial<LocalSettings>>) => void
   settingsScrChanged: (settings: Readonly<Partial<ScrSettings>>) => void
 
-  /** Where an Unspire update stands, sent whenever that changes and in reply to `updaterGetState`. */
+  /** Where a PsiLink update stands, sent whenever that changes and in reply to `updaterGetState`. */
   updaterState: (state: UnspireUpdateState) => void
 
   /** Sent whenever the user becomes idle or comes back (see `userIdleGetState`). */

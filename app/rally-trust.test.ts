@@ -26,7 +26,7 @@ function issueCertificate(dir: string) {
         '-days',
         '1',
         '-subj',
-        '/CN=Unspire',
+        '/CN=PsiLink',
         '-addext',
         'subjectAltName=IP:192.0.2.5',
         '-addext',
@@ -56,7 +56,7 @@ test('private servers require the exact IP, current dates and pinned certificate
   }
 })
 
-test('pinned certificates are read from .unspire before .rallyroom', async () => {
+test('pinned certificates prefer PsiLink, then Unspire, then RallyRoom', async () => {
   const home = mkdtempSync(path.join(tmpdir(), 'rr-home-'))
   try {
     const place = (folder: string, cert: X509Certificate) => {
@@ -72,12 +72,16 @@ test('pinned certificates are read from .unspire before .rallyroom', async () =>
     const current = issueCertificate(home)
     place('.unspire', current)
     expect((await privateCertificate('192.0.2.5', home))?.raw.equals(current.raw)).toBe(true)
+
+    const newest = issueCertificate(home)
+    place('.psilink', newest)
+    expect((await privateCertificate('192.0.2.5', home))?.raw.equals(newest.raw)).toBe(true)
   } finally {
     rmSync(home, { recursive: true, force: true })
   }
 })
 
-/** An authority other than Unspire's, and a server certificate it signed for 192.0.2.5. */
+/** An authority other than PsiLink's, and a server certificate it signed for 192.0.2.5. */
 function issueOtherAuthority(dir: string) {
   const file = (name: string) => path.join(dir, name)
   const run = (args: string[]) => execFileSync('openssl', args, { stdio: 'ignore' })
@@ -138,7 +142,7 @@ function issueOtherAuthority(dir: string) {
   }
 }
 
-test('the Unspire authority vouches for a server it signed, only at its address and dates', () => {
+test('the PsiLink authority vouches for a server it signed, only at its address and dates', () => {
   // Signed by the real authority for a documentation address, in the profile authority.mjs issues.
   const sample = readFileSync(
     new URL('./testdata/unspire-sample-server.pem', import.meta.url),
@@ -158,7 +162,7 @@ test('the Unspire authority vouches for a server it signed, only at its address 
   expect(new X509Certificate(UNSPIRE_AUTHORITY_PEM).ca).toBe(true)
 })
 
-test('certificates other authorities signed, or self-signed ones, are not the Unspire authority', () => {
+test('certificates other authorities signed, or self-signed ones, are not the PsiLink authority', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'rr-authority-'))
   try {
     const other = issueOtherAuthority(dir)

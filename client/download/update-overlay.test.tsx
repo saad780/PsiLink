@@ -74,7 +74,7 @@ describe('UpdateOverlay', () => {
     await receive(available)
 
     expect(await screen.findByText('Update available')).toBeDefined()
-    expect(screen.getByText(/Unspire 12\.9\.1 is ready to install/)).toBeDefined()
+    expect(screen.getByText(/PsiLink 12\.9\.1 is ready to install/)).toBeDefined()
     fireEvent.keyDown(document, { key: 'Enter', code: 'Enter' })
     expect(keysBeneath).not.toHaveBeenCalled()
   })
@@ -135,7 +135,7 @@ describe('UpdateOverlay', () => {
       progress: { bytesTransferred: 50, totalBytes: 100, bytesPerSecond: 10 },
     })
     fireEvent.click(screen.getByTestId('update-indicator'))
-    expect(await screen.findByText('Downloading Unspire 12.9.1…')).toBeDefined()
+    expect(await screen.findByText('Downloading PsiLink 12.9.1…')).toBeDefined()
     fireEvent.click(screen.getByText('Hide'))
     await act(async () => {})
 

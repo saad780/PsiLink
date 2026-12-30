@@ -2,10 +2,24 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 /**
+ * Reuse a populated Unspire profile in place. Replay indexes and settings can contain absolute
+ * paths. A populated PsiLink profile always wins, including after restoring a backup.
+ */
+export function profilePath(userData: string): string {
+  const name = path.basename(userData)
+  if (!/^PsiLink(-Local)?$/i.test(name)) return userData
+  const previous = path.join(path.dirname(userData), name.replace(/^PsiLink/i, 'Unspire'))
+  if (fs.existsSync(userData) && holdsAppData(userData)) return userData
+  return fs.existsSync(previous) && holdsAppData(previous) ? previous : userData
+}
+
+/**
  * The user data folder name builds released under the RallyRoom name used, keyed by the folder
- * name the matching Unspire build uses. Electron names the folder after the app's `productName`.
+ * name the matching launcher build uses. Electron names the folder after the app's `productName`.
  */
 const LEGACY_USER_DATA_NAMES: ReadonlyMap<string, string> = new Map([
+  ['psilink', 'RallyRoom'],
+  ['psilink-local', 'RallyRoom-Local'],
   ['unspire', 'RallyRoom'],
   ['unspire-local', 'RallyRoom-Local'],
 ])

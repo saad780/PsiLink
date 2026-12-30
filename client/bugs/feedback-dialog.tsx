@@ -102,7 +102,7 @@ export function FeedbackDialog({ onCancel, close }: CommonDialogProps) {
           maxRows={8}
           inputProps={{ autoFocus: true, maxLength: MAX_FEEDBACK_LENGTH }}
           maxLength={MAX_FEEDBACK_LENGTH}
-          label={t('feedback.prompt', 'What could we improve in Unspire?')}
+          label={t('feedback.prompt', 'What could we improve in PsiLink?')}
           value={message}
           onChange={e => setMessage(e.target.value)}
           disabled={sending}

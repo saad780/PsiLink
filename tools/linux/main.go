@@ -28,15 +28,15 @@ func dialog(message, action string) bool {
 		if action != "" {
 			kind = "--question"
 		}
-		args := []string{kind, "--width=390", "--title=Unspire", "--no-markup", "--text=" + message}
+		args := []string{kind, "--width=390", "--title=PsiLink", "--no-markup", "--text=" + message}
 		if action != "" {
 			args = append(args, "--ok-label="+action, "--cancel-label=Cancel")
 		}
 		cmd = exec.Command("zenity", args...)
 	} else if _, err := exec.LookPath("kdialog"); err == nil {
-		args := []string{"--title", "Unspire", "--error", message}
+		args := []string{"--title", "PsiLink", "--error", message}
 		if action != "" {
-			args = []string{"--title", "Unspire", "--yes-label", action, "--no-label", "Cancel", "--yesno", message}
+			args = []string{"--title", "PsiLink", "--yes-label", action, "--no-label", "Cancel", "--yesno", message}
 		}
 		cmd = exec.Command("kdialog", args...)
 	} else if _, err := exec.LookPath("xmessage"); err == nil {
@@ -44,21 +44,21 @@ func dialog(message, action string) bool {
 		if action != "" {
 			buttons = action + ":0,Cancel:1"
 		}
-		cmd = exec.Command("xmessage", "-center", "-title", "Unspire", "-buttons", buttons, message)
+		cmd = exec.Command("xmessage", "-center", "-title", "PsiLink", "-buttons", buttons, message)
 	} else {
 		// Minimal desktops may only support notifications. Opening the installer
 		// explicitly starts setup when a single usable session is present.
 		if action == "Install" || action == "Save installer" {
 			return true
 		}
-		_ = exec.Command("notify-send", "Unspire", message).Run()
+		_ = exec.Command("notify-send", "PsiLink", message).Run()
 		return false
 	}
 	return cmd.Run() == nil
 }
 
 func installing() func() {
-	cmd := exec.Command("zenity", "--progress", "--pulsate", "--no-cancel", "--auto-close", "--title=Unspire", "--text=Installing Unspire…")
+	cmd := exec.Command("zenity", "--progress", "--pulsate", "--no-cancel", "--auto-close", "--title=PsiLink", "--text=Installing PsiLink…")
 	input, err := cmd.StdinPipe()
 	if err == nil && cmd.Start() == nil {
 		return func() {
@@ -67,7 +67,7 @@ func installing() func() {
 			_ = cmd.Wait()
 		}
 	}
-	_ = exec.Command("notify-send", "Unspire", "Installing Unspire…").Run()
+	_ = exec.Command("notify-send", "PsiLink", "Installing PsiLink…").Run()
 	return func() {}
 }
 
@@ -109,10 +109,10 @@ func desktopEntry(program string) ([]byte, error) {
 	quoted := strings.NewReplacer(`\`, `\\\\`, `"`, `\\"`, "$", `\\$`, "`", "\\\\`", "%", "%%").Replace(program)
 	return []byte(`[Desktop Entry]
 Type=Application
-Name=Unspire
+Name=PsiLink
 Comment=Play StarCraft on LAN or a private server
 Categories=Game;StrategyGame;
-StartupWMClass=unspire.exe
+StartupWMClass=psilink.exe
 Icon=org.unspire.Launcher
 Terminal=false
 Exec="` + quoted + `"
@@ -157,7 +157,7 @@ func saved(home string) (environment, error) {
 	var env environment
 	data, err := os.ReadFile(filepath.Join(home, "unspire/wine.json"))
 	if err != nil || json.Unmarshal(data, &env) != nil {
-		return env, errors.New("Please run Unspire setup again with Battle.net open.")
+		return env, errors.New("Please run PsiLink setup again with Battle.net open.")
 	}
 	return env, env.validate()
 }
@@ -174,12 +174,12 @@ func install(home string, env environment) (string, error) {
 		return "", err
 	}
 	defer os.RemoveAll(stage)
-	exe := filepath.Join(stage, "Unspire-setup.exe")
+	exe := filepath.Join(stage, "PsiLink-setup.exe")
 	if err = os.WriteFile(exe, installer, 0600); err != nil {
 		return "", err
 	}
 	if err = env.command(exe, "/S").Run(); err != nil {
-		return "", fmt.Errorf("Setup failed (%w). Close StarCraft and Unspire, then try again.", err)
+		return "", fmt.Errorf("Setup failed (%w). Close StarCraft and PsiLink, then try again.", err)
 	}
 	path, err := env.installedPath()
 	if err != nil {
@@ -197,7 +197,7 @@ func exportInstaller() error {
 	if !dialog(managed.Error()+"\n\nSave the included Windows installer to your home folder?", "Save installer") {
 		return nil
 	}
-	file, err := os.CreateTemp(home, "Unspire-setup-*.exe")
+	file, err := os.CreateTemp(home, "PsiLink-setup-*.exe")
 	if err != nil {
 		return err
 	}
@@ -223,7 +223,7 @@ func run() error {
 	flag.Parse()
 
 	if !*check && os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
-		return errors.New("Open Unspire from your graphical desktop.")
+		return errors.New("Open PsiLink from your graphical desktop.")
 	}
 	home := dataHome()
 	if !filepath.IsAbs(home) {
@@ -260,7 +260,7 @@ func run() error {
 
 	var path string
 	if len(installer) > 0 {
-		if !dialog("Install Unspire alongside StarCraft?\n\nBattle.net environment\n"+env.Prefix+"\n\nYou can open Unspire from the applications menu after setup.", "Install") {
+		if !dialog("Install PsiLink alongside StarCraft?\n\nBattle.net environment\n"+env.Prefix+"\n\nYou can open PsiLink from the applications menu after setup.", "Install") {
 			return nil
 		}
 		done := installing()

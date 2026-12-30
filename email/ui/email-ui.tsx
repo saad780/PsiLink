@@ -131,7 +131,7 @@ export function EmailSignature() {
       <EmailText style={{ marginBottom: '8px' }}>
         {t('common.signatureText', 'gl hf gogogo')}
       </EmailText>
-      <EmailText style={{ marginTop: '8px' }}>{t('common.signatureFrom', '— Unspire')}</EmailText>
+      <EmailText style={{ marginTop: '8px' }}>{t('common.signatureFrom', '— PsiLink')}</EmailText>
     </Section>
   )
 }

@@ -1,18 +1,21 @@
-# Unspire
+# PsiLink
 
-Unspire is a private multiplayer server and launcher for StarCraft: Remastered. Each player
-needs their own installation of StarCraft: Remastered; Unspire does not include the game or connect
+Previously called Unspire. Existing installations can update in place. Saved servers, settings,
+replays, and earlier invitation links continue to work.
+
+PsiLink is a private multiplayer server and launcher for StarCraft: Remastered. Each player
+needs their own installation of StarCraft: Remastered; PsiLink does not include the game or connect
 to Battle.net.
 
 On the same local network, choose **Play on LAN**. One player hosts a melee map and the other
-players select **Join**. Unspire discovers games and transfers the map directly, without an
+players select **Join**. PsiLink discovers games and transfers the map directly, without an
 account or a separate server. See [LAN play](deployment/unspire/README.md#play-on-lan).
 
 On a private server, hosts can switch between Classic and Casual, set a 12–48 unit limit, and choose individual
 controls. Players can toggle available controls in the F10 menu. Replay continuation is
 experimental. Temporary disconnects can reconnect, but a crashed game cannot yet rejoin in place.
 
-[Server setup and controls](deployment/unspire/README.md) · [Download](https://unspire.phaise.com) · [Releases](https://github.com/saad780/unspire/releases)
+[Server setup and controls](deployment/unspire/README.md) · [Download](https://psilink.phaise.com) · [Releases](https://github.com/saad780/PsiLink/releases)
 
 The launcher runs on Windows and [Linux with Wine](tools/linux/README.md). Both builds are
 experimental and unsigned.
@@ -99,7 +102,7 @@ repository.
 
 ## Credits
 
-Unspire is built on [ShieldBattery](https://github.com/ShieldBattery/ShieldBattery), which is
+PsiLink is built on [ShieldBattery](https://github.com/ShieldBattery/ShieldBattery), which is
 licensed under the [MIT license](LICENSE) (Copyright (c) 2016 Travis Collins). Installed copies of
 the app include this license as `LICENSE-ShieldBattery.txt`.
 

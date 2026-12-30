@@ -1,0 +1,32 @@
+name: Check a published PsiLink upgrade
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: PsiLink release tag
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download the published installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release }}
+        run: |
+          [[ "$TAG" =~ ^psilink-[0-9]+\.[0-9]+\.[0-9]+-[0-9a-f]{7,40}$ ]]
+          gh release download "$TAG" --pattern "PsiLink-setup-${TAG#psilink-}.exe" --output setup.exe
+      - name: Install Wine
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y wine wine64 wine32:i386 xvfb xauth
+      - name: Test upgrading from Unspire
+        run: xvfb-run -a tools/linux/check-upgrade.sh "$PWD/setup.exe"

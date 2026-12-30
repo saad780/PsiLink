@@ -232,8 +232,8 @@
       "accountPendingDeletion": "This account is scheduled for deletion.",
       "banWithoutReason": "No reason specified",
       "clientSetupRequired": "Please finish setting up StarCraft in Settings, then try creating your account again.",
-      "clientUpdateRequired": "A newer version of Unspire is available. Please update it and try again.",
-      "clientVerificationFailed": "This copy of Unspire couldn't be verified. Please download the latest version from <2>our website</2> and reinstall it.",
+      "clientUpdateRequired": "A newer version of PsiLink is available. Please update it and try again.",
+      "clientVerificationFailed": "This copy of PsiLink couldn't be verified. Please download the latest version from <2>our website</2> and reinstall it.",
       "defaultError": "An error occurred: {{status}} {{statusText}}",
       "emailBanned": "This email address can't be used. Try a different one.",
       "genericError": "An error occurred: {{errorMessage}}",
@@ -244,7 +244,7 @@
       "openStarcraftSettings": "Open StarCraft settings",
       "sessionExpired": "Session expired",
       "tooManyAccounts": "This machine has reached the limit of created accounts. If you have a signup code, you can enter it to bypass this limit.",
-      "unsupportedMachine": "Unspire can't be set up on this computer. Try signing up from a different computer.",
+      "unsupportedMachine": "PsiLink can't be set up on this computer. Try signing up from a different computer.",
       "usernameTaken": "The username is not available."
     },
     "usernameValidator": {
@@ -260,7 +260,7 @@
     "detailsDescription": "Please describe the bug and provide as much detail as possible about what you were doing when the bug occurred.",
     "detailsRequired": "Bug reports must include details.",
     "error": "Error: {{errorMessage}}",
-    "logUploadDescription": "Your bug report will include Unspire logs from your machine to help diagnose the issue. Logs may be kept for up to 30 days and are viewable only by server staff.",
+    "logUploadDescription": "Your bug report will include PsiLink logs from your machine to help diagnose the issue. Logs may be kept for up to 30 days and are viewable only by server staff.",
     "reportSubmitted": "Bug report submitted.",
     "title": "Report a bug"
   },
@@ -643,12 +643,12 @@
       "messageNotFound": "That message couldn't be found. It may have been deleted."
     },
     "explainer": {
-      "actions": "## Kicks, bans, and deleted messages\n\nUse a member’s context menu for **Kick** or **Ban**, or type `/kick <user> [reason]` or `/ban <user> [reason]` in the channel. The same permissions apply to menus and commands.\n\n* A **kick** removes someone from the channel but doesn’t prevent them from joining again. A private channel still requires an invite to rejoin.\n* A **ban** removes someone and prevents them from rejoining until they’re unbanned. People with ban-management authority can review and remove bans in **Channel settings → Users → Banned users**. Unbanning allows someone to join again; it doesn’t automatically add them back.\n* **Delete message** removes a message from the channel for everyone. Use the message’s menu to delete your own text messages or, if you have authority, moderate someone else’s.\n\nA channel kick or ban applies to that channel. It doesn’t by itself restrict someone from playing games or using other channels on Unspire.",
+      "actions": "## Kicks, bans, and deleted messages\n\nUse a member’s context menu for **Kick** or **Ban**, or type `/kick <user> [reason]` or `/ban <user> [reason]` in the channel. The same permissions apply to menus and commands.\n\n* A **kick** removes someone from the channel but doesn’t prevent them from joining again. A private channel still requires an invite to rejoin.\n* A **ban** removes someone and prevents them from rejoining until they’re unbanned. People with ban-management authority can review and remove bans in **Channel settings → Users → Banned users**. Unbanning allows someone to join again; it doesn’t automatically add them back.\n* **Delete message** removes a message from the channel for everyone. Use the message’s menu to delete your own text messages or, if you have authority, moderate someone else’s.\n\nA channel kick or ban applies to that channel. It doesn’t by itself restrict someone from playing games or using other channels on PsiLink.",
       "intro": "Channels are spaces to meet other players, find practice partners, and keep your community together. Most channels are run by their members, with an owner and moderators who look after the conversation. Here’s how to join in, run your own channel, and understand who can moderate what.",
       "joining": "## Finding and creating channels\n\nBrowse or search [Chat channels]({{channelsUrl}}) and choose **Join** to become a member of a public channel. Your joined channels stay in your channel list when you close the app or go offline.\n\nChoose **Create channel** to start a community of your own. You become its owner and can set its description, topic, banner, badge, and privacy. A channel’s description is a good place to explain what it’s for and any community expectations.",
       "ownership": "## Leaving and transferring ownership\n\nLeaving a channel removes your moderation permissions. Rejoining won’t restore them.\n\nAn owner can hand ownership to another member using **Transfer ownership** in **Channel settings → Users → Permissions**. If the owner leaves instead, ownership passes automatically to a remaining member, prioritizing moderation permissions and then how long they’ve been a member. Choose a successor before leaving if you want to decide who takes over.\n\nWhen the last member leaves a non-official channel, the channel and its message history are permanently deleted. Going offline or closing the app doesn’t count as leaving.",
       "permissions": "## Giving someone moderation permissions\n\nOpen the channel’s **More actions** menu, then **Channel settings → Users → Permissions**, and select a member. Owners can grant or remove these permissions:\n\n* **Kick:** remove a member from the channel.\n* **Ban:** ban members and manage channel bans.\n* **Edit permissions:** grant or remove moderation permissions for members. This also allows kicking, banning, and managing bans, so give it only to people you trust to appoint other moderators.\n\nAny of these permissions also lets a moderator delete ordinary members’ messages. Channel moderators can’t kick or ban the owner or other moderators, delete their messages, or change another moderator’s permissions. The owner can manage channel moderators; only server staff with channel moderation authority can moderate the owner. Moderation permissions don’t grant access to the channel’s general settings.",
-      "platformRules": "## Channel moderation and platform rules\n\nChannel owners and moderators look after their own communities. Follow the channel’s expectations as well as the [Unspire platform rules]({{rulesUrl}}), which apply in every channel, including private ones.\n\nServer staff with channel moderation authority can intervene across channels, including moderating owners, renaming channels, and closing or deleting them. Platform enforcement can also include chat, matchmaking, or platform restrictions. A channel owner’s permission doesn’t override the platform rules.",
+      "platformRules": "## Channel moderation and platform rules\n\nChannel owners and moderators look after their own communities. Follow the channel’s expectations as well as the [PsiLink platform rules]({{rulesUrl}}), which apply in every channel, including private ones.\n\nServer staff with channel moderation authority can intervene across channels, including moderating owners, renaming channels, and closing or deleting them. Platform enforcement can also include chat, matchmaking, or platform restrictions. A channel owner’s permission doesn’t override the platform rules.",
       "privacy": "## Public and private channels\n\n**Public channels** appear in the channel browser and can be joined by anyone who isn’t banned from them. Share a channel link to help people find one.\n\n**Private channels** are hidden from the public browser. New members need an invite link to join; an ordinary channel link doesn’t grant access. The owner decides whether other members can create invites. Invite links can have an expiration and a limit on how many people can use them, and the owner can revoke them in **Channel settings → Users → Invite links**. A valid invite doesn’t bypass a channel ban.\n\nPrivate means access is limited, but it doesn’t exempt a channel from platform rules. Server staff with channel moderation authority can access and moderate private channels too.",
       "roles": "## Owners, moderators, and members\n\n* **Members** can chat and delete their own text messages. Joining a channel doesn’t give you authority over other members.\n* **Channel moderators** are members who have been granted at least one moderation permission in that channel. Their badge identifies their role, but their exact tools depend on their permissions.\n* **The owner** controls the channel’s settings, assigns moderation permissions, and can moderate members and channel moderators.\n\nThese roles apply to that channel. Being a channel owner or moderator doesn’t make someone a server staff member. **Official channels** have no member owner and are managed by server staff.",
       "title": "How channels and moderation work"
@@ -1059,11 +1059,11 @@
   },
   "clientDownload": {
     "andMore": "And more!",
-    "blurb": "Download the Unspire client to:",
+    "blurb": "Download the PsiLink client to:",
     "download": "Download",
     "downloadClient": "Download client",
     "keepBrowsing": "Keep browsing the web version",
-    "onlyInAppBlurb": "This feature runs inside the Unspire client, along with a few things the browser can't do.",
+    "onlyInAppBlurb": "This feature runs inside the PsiLink client, along with a few things the browser can't do.",
     "onlyInAppNetcodeDescription": "Lower latency and fewer stalls, even on spotty connections.",
     "onlyInAppNetcodeTitle": "Improved netcode",
     "onlyInAppRankedDescription": "1v1 and team queues with seasonal MMR and placements.",
@@ -1081,24 +1081,24 @@
       "title": "Error while updating"
     },
     "indicator": {
-      "available": "Unspire {{version}} is available",
-      "downloading": "Downloading Unspire {{version}}…",
-      "error": "Unspire {{version}} didn't download",
-      "installing": "Installing Unspire {{version}}…"
+      "available": "PsiLink {{version}} is available",
+      "downloading": "Downloading PsiLink {{version}}…",
+      "error": "PsiLink {{version}} didn't download",
+      "installing": "Installing PsiLink {{version}}…"
     },
     "overlay": {
       "progress": "{{transferred}} / {{total}} at {{perSecond}}/s"
     },
     "prompt": {
-      "available": "Unspire {{version}} is ready to install. Unspire closes for a moment, then opens again on the new version, connected to this server.",
+      "available": "PsiLink {{version}} is ready to install. PsiLink closes for a moment, then opens again on the new version, connected to this server.",
       "availableTitle": "Update available",
-      "downloading": "Downloading Unspire {{version}}…",
-      "downloadingTitle": "Updating Unspire",
-      "errorBody": "Unspire {{version}} couldn't be downloaded. Check your connection and try again.",
+      "downloading": "Downloading PsiLink {{version}}…",
+      "downloadingTitle": "Updating PsiLink",
+      "errorBody": "PsiLink {{version}} couldn't be downloaded. Check your connection and try again.",
       "errorTitle": "The update didn't download",
       "hide": "Hide",
       "inGame": "Finish your game first, then update.",
-      "installing": "Installing Unspire {{version}}. Unspire will open again in a moment.",
+      "installing": "Installing PsiLink {{version}}. PsiLink will open again in a moment.",
       "later": "Later",
       "required": "This server needs the new version before you can keep playing.",
       "requiredTitle": "Update required",
@@ -1184,7 +1184,7 @@
       "decline": "No thanks",
       "enable": "Show my activity",
       "footnote": "Nothing shows while you’re not in a lobby, a game or a replay. You can change this later in Settings › Connections.",
-      "intro": "Unspire can show what you’re doing on the Discord account signed in to the Discord app on this computer:",
+      "intro": "PsiLink can show what you’re doing on the Discord account signed in to the Discord app on this computer:",
       "sharedGame": "The game mode, the matchup or your race, the map, and how long the game has been going",
       "sharedLobby": "The map of the lobby you’re in, its name if it’s listed, and a Join button, or Ask to Join if it’s unlisted, which stays up during the lobby’s games",
       "sharedReplay": "That you’re watching a replay, and its map",
@@ -1194,7 +1194,7 @@
   "feedback": {
     "error": "Couldn’t send feedback. Please try again.",
     "privacy": "You’re posting as {{player}}. Anyone with the feedback page link can see your in-game name, message and app version. Leave out IP addresses and personal details.",
-    "prompt": "What could we improve in Unspire?",
+    "prompt": "What could we improve in PsiLink?",
     "send": "Send feedback",
     "sending": "Sending…",
     "sent": "Thanks for your feedback!",
@@ -1356,7 +1356,7 @@
     "buttonCopyLink": "Copy link to game",
     "buttonDismissReviewRequest": "Dismiss request",
     "buttonDownloadReplay": "Download replay",
-    "buttonOpenInApp": "Open in Unspire",
+    "buttonOpenInApp": "Open in PsiLink",
     "buttonRefundPoints": "Refund points",
     "buttonReplaySaved": "In library",
     "buttonReport": "Report",
@@ -1368,7 +1368,7 @@
     "buttonWatchReplayFrom": "Watch from {{time}}",
     "buttonWatchReplayLoading": "Loading…",
     "chatTranscript": {
-      "appOnly": "The chat transcript is only available in the Unspire app.",
+      "appOnly": "The chat transcript is only available in the PsiLink app.",
       "copy": "Copy transcript",
       "draftTitle": "Draft",
       "dropped": "<0>{{name}}</0> was dropped",
@@ -1654,11 +1654,11 @@
     "errorRetrievingRankings": "There was an error retrieving the current rankings.",
     "explainer": {
       "divisions": "## Divisions\n\nDivisions run from Bronze 1 up through Diamond 3, then Champion. Each one is a range of points, and the bonus pool affects them in two ways:\n\n* **In the lower divisions** (Bronze through Silver 2), the thresholds stay put or rise only part of the way, so bonus points really help you climb.\n* **From Silver 3 up**, the thresholds rise by the same amount as the bonus pool. There, bonus points just keep pace with the bar, so these divisions show how well you play. To reach Champion you have to win more than you lose against strong opponents, not just keep playing.\n\nThe ladder ranks everyone in a mode by points.",
-      "intro": "Players often ask:\n\n*“Why do ranks use points? Why not just use MMR?”*\n\nUnspire tracks two numbers for every player in every mode: a **rating (MMR)** and **points**. They do different jobs. This guide explains each one, how your rank and division are worked out, and why we keep the two separate.",
+      "intro": "Players often ask:\n\n*“Why do ranks use points? Why not just use MMR?”*\n\nPsiLink tracks two numbers for every player in every mode: a **rating (MMR)** and **points**. They do different jobs. This guide explains each one, how your rank and division are worked out, and why we keep the two separate.",
       "linkLabel": "How ladder works",
       "points": "## Points\n\nYour **rank** on the ladder and your **division** come from **points**. Points start at 0 every season and are what you climb with.\n\nPoints are designed to **follow your MMR**. Over a season, a player’s points settle at about **four times their MMR**. A 1750 MMR player will tend to end up around 7,000 points.\n\nAfter each game, your points change based on how your current points compare to your opponent’s skill:\n\n* If your points are **below** where your skill says they should be, wins give more points and losses cost fewer.\n* If your points are **above** where your skill says they should be, the opposite happens.\n* **Every win gives at least 1 point**, and points can’t go below 0.\n\nTwo extras help you get where you belong without grinding:\n\n* **Catch-up bonus:** While your points are below what your MMR says they should be, each win gives extra points: up to 400 when you’re far behind, shrinking as you get close. While your MMR is still uncertain, such as when you’re new, the catch-up aims a little lower until your MMR settles. Most players get close to their real level within about 40 games.\n* **Bonus pool:** From the start of each season, everyone builds up bonus points at **200 per week**, whether or not they play. While you have unused bonus, each **win gives double points**, catch-up included, and each **loss costs nothing**. The pool stops growing a week before the season ends, so you have time to use it up. Missing a busy week or two doesn’t put you behind. Your bonus waits for you.",
       "rating": "## Rating (MMR)\n\nEvery player has a separate **matchmaking rating (MMR)** for each mode. We use **Glicko-2**, a well-known rating system that tracks three things for each player:\n\n* **Rating:** our best guess at your skill. New players start at 1500.\n* **Uncertainty:** how confident we are in that guess. It’s high when you’re new and gets smaller as you play.\n* **Volatility:** how consistent your results are.\n\nAfter each game, your rating moves based on how surprising the result was. Beating someone much stronger moves it a lot, and beating someone much weaker barely moves it. When uncertainty is high, it moves faster, so new players reach the right level quickly.\n\nIf you don’t play for two weeks or more, your uncertainty goes up a bit. That lets your rating move more fluidly if your skill changed while you were away. Your rating itself doesn’t drop just because you took a break.\n\nIn team games, your result is compared against the average rating of the other team.\n\nYour MMR is what the matchmaker uses to find you fair games. MMR becomes visible once you’ve finished **5 placement games** in a mode.",
-      "title": "How the ladder works in Unspire",
+      "title": "How the ladder works in PsiLink",
       "whyPoints": "## Why Not Use MMR for Ranks?\n\nWe do use MMR for what it’s best at, which is finding you fair games. Points and divisions never affect who you get matched against. But MMR makes a poor rank, for a few reasons:\n\n**MMR is a measurement.** It’s built to estimate your skill as accurately as possible, as fast as possible. That means big swings when you’re new and quiet stability later. If ranks were MMR, someone who won their first five games could jump near the top of the ladder on a lucky streak. Points take that same estimate and turn it into steady progress you can actually follow.\n\n**Seasons need a fresh start, but matchmaking doesn’t.** When a season begins, everyone’s points go back to 0, so everyone gets a new climb. Your MMR usually carries over, so your first games of the season are still fair. If ranks were MMR, we’d have two bad choices. Either a new season changes nothing, or we wipe everyone’s MMR and matchmaking is a mess for weeks while it relearns everyone. (On the rare occasions we do reset MMR, it’s to fix something bigger, not because a new season started.)\n\n**Ranks should reward playing the season.** With MMR alone, a strong player could play a handful of games, reach a high rating, and then stop to protect it. With points, your position comes from actually playing this season. The bonus pool also makes sure that taking time off doesn’t mean you can’t catch up.\n\n**Points are easier to understand.** A win always moves you up. Your bonus cushions losses. You can see exactly how far you are from the next division. MMR changes depend on uncertainty and volatility values most people never see, which makes them confusing to follow game by game.\n\n**Over time, they agree.** Because points always move toward about four times your MMR, an active player’s division ends up reflecting their real skill. Points are mostly a fairer, more readable way to show where you are, and they reset each season so there’s always a climb ahead.",
       "wrapUp": "## Wrapping Up\n\n* **MMR** measures your skill and decides who you play. It carries over between seasons.\n* **Points** follow your MMR, reset each season, and decide your rank and division.\n* The **bonus pool** lets you play on your own schedule without falling behind.\n\nSee you on the ladder!"
     },
@@ -1700,21 +1700,21 @@
       "termsOfService": "Terms of Service"
     },
     "faq": {
-      "hotkeyCustomizationAnswer": "Yes, we support customized hotkeys, but we do not currently have a hotkey editor. If you want to use customized hotkeys, launch StarCraft: Remastered through the Blizzard launcher and customize them there first. After doing so, future launches through Unspire will use those hotkeys.",
+      "hotkeyCustomizationAnswer": "Yes, we support customized hotkeys, but we do not currently have a hotkey editor. If you want to use customized hotkeys, launch StarCraft: Remastered through the Blizzard launcher and customize them there first. After doing so, future launches through PsiLink will use those hotkeys.",
       "hotkeyCustomizationQuestion": "Is hotkey customization allowed or provided?",
       "linuxSupportAnswer": "<0>This is not currently something that we have official support for.</0>",
-      "linuxSupportQuestion": "Does Unspire work on Linux or MacOS?",
-      "officialSupportAnswer": "No, Unspire is a project developed by passionate community members, and has no official support or acknowledgement from Blizzard.",
-      "officialSupportQuestion": "Is Unspire developed with the support of Blizzard?",
-      "supportedStarcraftVersionAnswer": "Unspire supports the latest version of StarCraft: Remastered. You can download the free version of StarCraft: Remastered from the <2>Battle.net launcher</2>. Any purchased addons (such as HD graphics) will be usable on Unspire.",
-      "supportedStarcraftVersionQuestion": "What version of StarCraft does Unspire support?",
+      "linuxSupportQuestion": "Does PsiLink work on Linux or MacOS?",
+      "officialSupportAnswer": "No, PsiLink is a project developed by passionate community members, and has no official support or acknowledgement from Blizzard.",
+      "officialSupportQuestion": "Is PsiLink developed with the support of Blizzard?",
+      "supportedStarcraftVersionAnswer": "PsiLink supports the latest version of StarCraft: Remastered. You can download the free version of StarCraft: Remastered from the <2>Battle.net launcher</2>. Any purchased addons (such as HD graphics) will be usable on PsiLink.",
+      "supportedStarcraftVersionQuestion": "What version of StarCraft does PsiLink support?",
       "systemRequirementsAnswer": "<0>Our system requirements are mainly driven by those of <2>StarCraft: Remastered</2>, but in brief:</0><1><0>A computer running Windows 10 or later</0><1>2GB RAM</1><2>NVIDIA GeForce 6800 (256MB) or ATI Radeon X1600 Pro (256MB) or better</2><3>A StarCraft: Remastered installation, patched to the latest version</3></1>",
-      "systemRequirementsQuestion": "What are the system requirements to play on Unspire?",
+      "systemRequirementsQuestion": "What are the system requirements to play on PsiLink?",
       "title": "Frequently Asked Questions"
     },
     "splash": {
-      "blurb": "Unspire is a private multiplayer server that supports official StarCraft: Remastered clients. Download the launcher to host and join games with your friends, watch replays, and more!",
-      "disclaimerText": "StarCraft is a registered trademark of Blizzard Entertainment, Inc. Unspire is developed solely by members of the community, unaffiliated with Blizzard, and is not officially endorsed or supported by Blizzard.",
+      "blurb": "PsiLink is a private multiplayer server that supports official StarCraft: Remastered clients. Download the launcher to host and join games with your friends, watch replays, and more!",
+      "disclaimerText": "StarCraft is a registered trademark of Blizzard Entertainment, Inc. PsiLink is developed solely by members of the community, unaffiliated with Blizzard, and is not officially endorsed or supported by Blizzard.",
       "gameCount": "<0></0><1>games played</1>",
       "subtitle": "Private multiplayer for StarCraft: Remastered"
     }
@@ -1818,18 +1818,18 @@
     "assetAuthor": "By {{author}}",
     "assetModifications": "Changes: {{modifications}}",
     "assetsHeader": "Fonts, sounds, and icons",
-    "credit": "Unspire is built on <2>ShieldBattery</2>, which is open source under the MIT license. It is built with the help of many other open source projects, which are listed here along with their licenses.",
+    "credit": "PsiLink is built on <2>ShieldBattery</2>, which is open source under the MIT license. It is built with the help of many other open source projects, which are listed here along with their licenses.",
     "discordSdkDescription": "The app shows your activity on Discord through the Discord Social SDK, which includes other open source software.",
     "discordSdkHeader": "Discord Social SDK",
     "discordSdkUnavailable": "This build doesn't include the Discord Social SDK.",
-    "electronDescription": "The app is built on Electron, which includes Chromium and other open source software. Their licenses are in LICENSE.electron.txt and LICENSES.chromium.html, in the folder Unspire is installed to.",
+    "electronDescription": "The app is built on Electron, which includes Chromium and other open source software. Their licenses are in LICENSE.electron.txt and LICENSES.chromium.html, in the folder PsiLink is installed to.",
     "electronHeader": "Electron and Chromium",
-    "gameDescription": "Open source software and fonts included in the part of Unspire that runs inside StarCraft.",
+    "gameDescription": "Open source software and fonts included in the part of PsiLink that runs inside StarCraft.",
     "gameHeader": "In-game",
     "gameUnavailable": "The in-game license notices are missing. They are only generated by release builds.",
     "noLicenseFile": "This package does not include a license file. It is licensed under {{license}}.",
-    "packagesDescriptionApp": "Open source packages included in this version of the Unspire app.",
-    "packagesDescriptionWeb": "Open source packages included in this version of the Unspire website.",
+    "packagesDescriptionApp": "Open source packages included in this version of the PsiLink app.",
+    "packagesDescriptionWeb": "Open source packages included in this version of the PsiLink website.",
     "packagesHeader": "Software packages",
     "packagesUnavailable": "The list of software packages could not be loaded. It is only generated by release builds.",
     "title": "Open source licenses"
@@ -2006,24 +2006,24 @@
     },
     "landing": {
       "appLaunch": {
-        "button": "Open in the Unspire app",
+        "button": "Open in the PsiLink app",
         "failedSubtitle": "It might not be installed on this computer.",
         "failedTitle": "The app didn't open.",
         "fallbackHint": "Nothing happening? <1>Try again</1> or <4>download the app</4>",
-        "opening": "Opening in the Unspire app…",
+        "opening": "Opening in the PsiLink app…",
         "retryAfterFailure": "Try opening the app again"
       },
-      "download": "Download Unspire",
-      "downloadHint": "Don't have Unspire yet? <1>Download it for free</1>",
+      "download": "Download PsiLink",
+      "downloadHint": "Don't have PsiLink yet? <1>Download it for free</1>",
       "joinCode": {
         "copied": "Copied to clipboard",
         "copy": "Copy code",
         "label": "Or enter this code in the app",
         "labelAfterFailure": "Already have the app? Enter this code",
-        "labelMobile": "On your PC? Open Unspire and enter this code"
+        "labelMobile": "On your PC? Open PsiLink and enter this code"
       },
       "loadError": "There was a problem loading this lobby.",
-      "openInApp": "Already have Unspire? Open this link from inside the app to join the lobby."
+      "openInApp": "Already have PsiLink? Open this link from inside the app to join the lobby."
     },
     "leaveAndCreate": {
       "confirmAction": "Leave and create",
@@ -2231,7 +2231,7 @@
       "startingGame": "Starting game"
     },
     "warpField": {
-      "description": "Apply Unspire's small, carefully tested set of fixes for gameplay issues. Replays of these games may not play back correctly outside of Unspire.",
+      "description": "Apply PsiLink's small, carefully tested set of fixes for gameplay issues. Replays of these games may not play back correctly outside of PsiLink.",
       "fixesHeading": "Warp Field currently includes:",
       "fixStalledWalk": "Units no longer get stuck in place after an attack, ignoring orders to move until told to stop."
     }
@@ -2399,11 +2399,11 @@
     },
     "banReason": {
       "banFailedToLoad": "You've been temporarily banned from matchmaking because your game failed to load into a match.",
-      "banLeft": "You've been temporarily banned from matchmaking for leaving a match before it started. Losing your connection to Unspire counts as leaving.",
+      "banLeft": "You've been temporarily banned from matchmaking for leaving a match before it started. Losing your connection to PsiLink counts as leaving.",
       "banLeftEarly": "You've been temporarily banned from matchmaking for leaving a game shortly after it started. Losing your connection to the game counts as leaving.",
       "banNotReady": "You've been temporarily banned from matchmaking for not readying up for a match in time.",
       "warningFailedToLoad": "You received a matchmaking warning because your game failed to load into a match. If a match fails to start because of you again soon, you'll be temporarily banned from matchmaking.",
-      "warningLeft": "You received a matchmaking warning for leaving a match before it started. Losing your connection to Unspire counts as leaving. If a match fails to start because of you again soon, you'll be temporarily banned from matchmaking.",
+      "warningLeft": "You received a matchmaking warning for leaving a match before it started. Losing your connection to PsiLink counts as leaving. If a match fails to start because of you again soon, you'll be temporarily banned from matchmaking.",
       "warningLeftEarly": "You received a matchmaking warning for leaving a game shortly after it started. Losing your connection to the game counts as leaving. If you leave another game early soon, you'll be temporarily banned from matchmaking.",
       "warningNotReady": "You received a matchmaking warning for not readying up for a match in time. If a match fails to start because of you again soon, you'll be temporarily banned from matchmaking."
     },
@@ -2444,10 +2444,10 @@
       "pickSubtext": "Pick {{num}}"
     },
     "explainer": {
-      "dynamicSearch": "## Dynamic Search\n\nA common guess is that the Unspire queue is first-come, first-served, and that the person waiting the longest will be in the next game. That’s not necessarily how it works. That system tends to produce more lopsided games on average. A brand-new player could be paired with someone in Champion just because they clicked “Find match” at the same time.\n\nThe matchmaker runs a search every few seconds instead. Each time, for each mode (1v1, 2v2, 3v3 BGH, and so on), it:\n\n1. **Picks a random sample of the players queued for that mode.** If only a few players are searching, that’s all of them. When the queue is busy, it’s a random set of about twenty. The sample is fully random, so everyone has the same chance of being looked at in each search, however long they’ve been waiting.\n2. **Tries every possible group from that sample.** For team modes, it also tries every way of splitting each group into two teams and keeps the most even split.\n3. **Gives each possible match a quality score.**\n4. **Starts the best matches that score high enough.** Each player can only be in one match, so once someone is used in a high-scoring match, any lower-scoring match that needed them is dropped.\n\nAnyone who isn’t matched simply stays in the queue for the next search a few seconds later.",
+      "dynamicSearch": "## Dynamic Search\n\nA common guess is that the PsiLink queue is first-come, first-served, and that the person waiting the longest will be in the next game. That’s not necessarily how it works. That system tends to produce more lopsided games on average. A brand-new player could be paired with someone in Champion just because they clicked “Find match” at the same time.\n\nThe matchmaker runs a search every few seconds instead. Each time, for each mode (1v1, 2v2, 3v3 BGH, and so on), it:\n\n1. **Picks a random sample of the players queued for that mode.** If only a few players are searching, that’s all of them. When the queue is busy, it’s a random set of about twenty. The sample is fully random, so everyone has the same chance of being looked at in each search, however long they’ve been waiting.\n2. **Tries every possible group from that sample.** For team modes, it also tries every way of splitting each group into two teams and keeps the most even split.\n3. **Gives each possible match a quality score.**\n4. **Starts the best matches that score high enough.** Each player can only be in one match, so once someone is used in a high-scoring match, any lower-scoring match that needed them is dropped.\n\nAnyone who isn’t matched simply stays in the queue for the next search a few seconds later.",
       "exampleImageAlt": "A table of possible 2v2 matches between six queued players, ranked by score",
       "exampleImageCaption": "A made-up example. The scores use the matchmaker’s real formula.",
-      "intro": "One question comes up in our community more than almost any other:\n\n*“A game started while I was in the queue. Why wasn’t I in it?”*\n\nThe answer comes from how Unspire’s matchmaker is built. This guide walks through how a match gets put together, from the moment you click “Find match” to the moment the game loads.",
+      "intro": "One question comes up in our community more than almost any other:\n\n*“A game started while I was in the queue. Why wasn’t I in it?”*\n\nThe answer comes from how PsiLink’s matchmaker is built. This guide walks through how a match gets put together, from the moment you click “Find match” to the moment the game loads.",
       "linkLabel": "How matchmaking works",
       "mapChoices": "## Map Choices\n\n* In modes with **map vetoes** (like 1v1 and 2v2), vetoes never stop you from being matched. They only affect which map gets picked once the match is made.\n* In modes where you **pick the maps you want** (the Fastest modes), you can only be matched with players who picked at least one of the same maps. If you pick only one map, there are fewer people you can be matched with.",
       "matchFallsThrough": "## When A Match Falls Through\n\nWhen a match is found, everyone has 60 seconds to accept. If someone declines, doesn’t respond, or fails to load into the game, the match is cancelled. **Everyone else goes back into the queue with their original wait time**, so you don’t start over because someone else wasn’t ready.\n\nThe player who caused the failure gets a matchmaking penalty. The first time is just a warning. Repeat offenses lead to short matchmaking timeouts that get longer each time, and which clear up after a period of good behavior.",
@@ -2455,7 +2455,7 @@
       "qualityExample": "Arbiter has been waiting the longest, so every match with Arbiter in it gets a boost. Several of those matches are ready to go, including one with you. But Arbiter, Reaver, Valkyrie and Goliath are all close to each other in rating, so the match with just those four has the lowest skill cost and starts first. That leaves only you and Defiler, which isn’t enough for a 2v2, so every other match is skipped. You both stay in the queue for the next search, and your wait keeps counting.\n\nTo give a rough sense of scale, here’s how long a 1v1 needs before it can start under our standard tuning, assuming good connections:\n\n* **Ratings about 100 apart:** almost immediately\n* **About 200 apart:** around a minute and a half\n* **About 300 apart:** around three and a half minutes\n* **About 400 apart:** around six and a half minutes\n\nWe adjust these settings over time as we learn more, so treat the numbers as loose approximations. The weights on each factor that we use are also independently configured per game mode.",
       "qualityIndex": "## Quality Index\n\nA match’s quality score weighs **how long the players have waited** against **how good the game is likely to be**. The score is measured in seconds of waiting. Put simply, each flaw in a match costs a set number of seconds. A match can start once the players’ time in queue overcomes the downsides of the proposed match.\n\nThose downsides include:\n\n* **Skill spread.** How far apart everyone’s ratings (MMR) are. This is the biggest factor, and the queue time penalty increases rapidly as the gap gets wider.\n* **Balance.** How likely one side is to win. A 50/50 match costs nothing, while a match one side is heavily expected to win costs more queue time.\n* **Latency.** Your connection only matters once it’s bad enough to change how the game feels. StarCraft plays the same at 30ms as it does at around 100ms. Past that, the game feel is impacted. So matches cost nothing for latency until they cross one of our defined thresholds, and then each step costs extra waiting time. The estimate is based on the server region each player picked and their measured ping to it.\n\nThe wait time used is that of **whoever in the match has waited longest**. So a player who has been searching for several minutes makes every match they could be in easier to start, including one with you, even if you only just joined.\n\nHere’s what a single 2v2 search might look like. Skill, Balance and Ping are the costs of each flaw, in seconds. A match’s score is the longest wait, plus a 30-second head start, minus those costs. A match can start once its score reaches 0. Matches are started from the top down, and each player can only be in one.",
       "quietHours": "## Quiet Hours\n\nWhen few people are playing, holding out for a close match might mean nobody gets a game at all. The matchmaker keeps a running estimate of how many people have been queuing for each mode recently. When that number drops below a healthy level, it lowers the bar so matches can start sooner. When things pick up again, the bar goes back up.",
-      "title": "How matchmaking works in Unspire",
+      "title": "How matchmaking works in PsiLink",
       "whyNotMe": "## So Why Did A Game Start Without Me?\n\nPutting it together, here are the usual reasons:\n\n* **The players in it were a better fit for each other than for you.** Their ratings were closer to each other’s, or their connections to each other were better. The matchmaker always takes the best available match first.\n* **Someone in that match had waited longer.** Their wait time let a match form that wasn’t ready yet with you in it.\n* **It was a different mode.** Players can queue for several modes at once, and a game that starts in 2v2 doesn’t involve the 1v1 queue.\n* **The sample didn’t include you that time.** On a busy queue, each search looks at a random sample. You have the same chance as everyone else in every search, and searches happen every few seconds.\n* **Your map picks didn’t overlap** (Fastest modes only).\n\nNone of these means your place in the queue was skipped or reset. Your wait time keeps counting, and as it grows, the matchmaker accepts a wider range of matches for you.",
       "wrapUp": "## Wrapping Up\n\n* The matchmaker looks for the **best match** as opposed to the next person in line.\n* Each match is scored on skill spread, balance and latency, weighed against how long the players have waited.\n* Waiting longer makes it less picky, and that includes other players’ wait times.\n* If a match falls through because of someone else, you keep your place.\n\nSee you in the queue!"
     },
@@ -2552,7 +2552,7 @@
       "reportBug": "Report a bug"
     },
     "matchCanceled": {
-      "anomalyFromYouDescription": "Your game sent match setup commands that Unspire doesn't allow. This usually means the game was modified, or another program interfered with it.",
+      "anomalyFromYouDescription": "Your game sent match setup commands that PsiLink doesn't allow. This usually means the game was modified, or another program interfered with it.",
       "anomalyFromYouTitle": "Game anomalies detected from your game",
       "anomalyNoPenaltyDescription": "No win or loss was recorded. Your rating and points are unchanged.",
       "backInQueueDescription": "Searching for a new match.",
@@ -2680,7 +2680,7 @@
     },
     "externalLink": {
       "alwaysTrust": "Always trust this domain",
-      "dialogText": "<0>This link will take you to a site outside Unspire:</0><1>{{link}}</1><2>Are you sure you want to go there?</2>",
+      "dialogText": "<0>This link will take you to a site outside PsiLink:</0><1>{{link}}</1><2>Are you sure you want to go there?</2>",
       "openLink": "Open Link",
       "title": "External link"
     },
@@ -2699,19 +2699,19 @@
   },
   "network": {
     "clientUpdate": {
-      "requiredContents": "This version of Unspire is out of date, so it can't connect. Please download the latest version from <1>our website</1>.",
+      "requiredContents": "This version of PsiLink is out of date, so it can't connect. Please download the latest version from <1>our website</1>.",
       "requiredTitle": "Update required"
     },
     "clientVerification": {
-      "failedContents": "This copy of Unspire couldn't be verified, so it can't connect. Please download the latest version from <1>our website</1> and reinstall it.",
-      "failedTitle": "Couldn't verify Unspire"
+      "failedContents": "This copy of PsiLink couldn't be verified, so it can't connect. Please download the latest version from <1>our website</1> and reinstall it.",
+      "failedTitle": "Couldn't verify PsiLink"
     },
     "connectionStatus": {
-      "connecting": "Connecting to Unspire…"
+      "connecting": "Connecting to PsiLink…"
     },
     "notConnectedText": "Not connected",
     "sessionReplaced": {
-      "message": "Your account connected to Unspire in another window or on another computer. Sign in again to play here.",
+      "message": "Your account connected to PsiLink in another window or on another computer. Sign in again to play here.",
       "title": "Signed in elsewhere"
     }
   },
@@ -2753,7 +2753,7 @@
   "policy": {
     "acceptableUse": "Acceptable use",
     "acceptableUseAllCaps": "Acceptable Use Policy",
-    "policyUpdateNotification": "Unspire's <2>{{label}}</2> has been updated.",
+    "policyUpdateNotification": "PsiLink's <2>{{label}}</2> has been updated.",
     "privacyPolicy": "Privacy policy",
     "privacyPolicyAllCaps": "Privacy Policy",
     "termsOfService": "Terms of service",
@@ -2774,7 +2774,7 @@
     "home": {
       "armyKey": "Select all army, once turned on in F10",
       "feedback": "Feedback",
-      "footer": "The host chooses which controls are available. Unspire is built on ShieldBattery.",
+      "footer": "The host chooses which controls are available. PsiLink is built on ShieldBattery.",
       "host": "Host game",
       "idleKey": "Cycle idle workers, once turned on in F10",
       "invite": "Log in to play with friends. New to this server? Ask the host for a one-time invitation code.",
@@ -2791,7 +2791,7 @@
     "limit": "Selection limit",
     "load": "Load preset",
     "login": {
-      "title": "Log in to Unspire"
+      "title": "Log in to PsiLink"
     },
     "none": "Disable all",
     "production": "Distribute training and upgrades across buildings",
@@ -2815,7 +2815,7 @@
       "title": "Replays"
     },
     "fileDropError": "There was a problem opening the replay file",
-    "fileDropText": "Drop replays here to watch them with Unspire.",
+    "fileDropText": "Drop replays here to watch them with PsiLink.",
     "library": {
       "addToPlaylist": "Add to playlist…",
       "bookmark": "Bookmark",
@@ -2898,10 +2898,10 @@
       "sourceTagBnet": "B.NET",
       "sourceTagSb": "SB",
       "sourceTooltipBnet": "Played on Battle.net",
-      "sourceTooltipSb": "Played on Unspire",
+      "sourceTooltipSb": "Played on PsiLink",
       "takeControl": "Take control…",
       "unavailable": "Replay library unavailable",
-      "unavailableBody": "Your replays couldn't be loaded right now. Restarting Unspire usually fixes this.",
+      "unavailableBody": "Your replays couldn't be loaded right now. Restarting PsiLink usually fixes this.",
       "unreadableReplays": "Unreadable replays",
       "viewGamePage": "View game page",
       "watchReplay": "Watch replay"
@@ -2953,10 +2953,10 @@
   "rules": {
     "consequences": "Failure to follow these guidelines may result in administrative consequences, including chat, matchmaking, and platform restrictions.",
     "copyLink": "Copy link to the rules",
-    "intro": "Welcome to Unspire! We want everyone to enjoy their time on our platform, and to that end, we require adherence to the following community guidelines:",
+    "intro": "Welcome to PsiLink! We want everyone to enjoy their time on our platform, and to that end, we require adherence to the following community guidelines:",
     "list": "1. **Play fair.** Cheating is not permitted.\n2. **Respect others.** Refrain from abusive language and behavior, and treat fellow players with dignity.\n3. **Respect the game.** Don’t leave games prematurely.\n4. **Respect your name.** Names that can’t be read or typed by hand, such as barcodes, are not permitted.\n5. **You are your account.** Do not share your account with anyone.",
     "title": "Platform rules",
-    "updateNotification": "Unspire's <2>platform rules</2> have been updated."
+    "updateNotification": "PsiLink's <2>platform rules</2> have been updated."
   },
   "settings": {
     "activity": {
@@ -2998,7 +2998,7 @@
           }
         },
         "openingTitle": "Opening replays",
-        "quickOpen": "Launch replays opened with Unspire immediately without previewing",
+        "quickOpen": "Launch replays opened with PsiLink immediately without previewing",
         "removeFolder": "Remove folder",
         "title": "Replays"
       },
@@ -3012,9 +3012,9 @@
           "description": "Your commands always take at least 2 frames to happen, even when your connection is fast enough for less. This only changes your own game.",
           "label": "Add input delay to match TR24 Low"
         },
-        "minimizeWhilePlaying": "Minimize Unspire while a game is running",
+        "minimizeWhilePlaying": "Minimize PsiLink while a game is running",
         "playingOverline": "Playing",
-        "quitOnClose": "Quit Unspire when closing the window",
+        "quitOnClose": "Quit PsiLink when closing the window",
         "rollbackTarget": {
           "description": "Higher values make your commands more responsive, but units may visibly jump more often.",
           "label": "Rollback balance",
@@ -3023,7 +3023,7 @@
           "responsive": "More responsive",
           "smoother": "Smoother"
         },
-        "runOnStartup": "Run Unspire on system startup",
+        "runOnStartup": "Run PsiLink on system startup",
         "serverRegion": {
           "autoPlain": "Auto (recommended)",
           "autoResolved": "Auto — {{region}} ({{rtt}}ms)",
@@ -3048,30 +3048,30 @@
         "apmAlertValue": "APM alert threshold",
         "copyButton": "Copy from Battle.net",
         "copyConfirm": "Copy settings",
-        "copyDialogFeatures_one": "Also switch {{count}} Unspire feature to how Battle.net plays",
-        "copyDialogFeatures_other": "Also switch {{count}} Unspire features to how Battle.net plays",
-        "copyDialogFeaturesOnly_one": "This switches {{count}} Unspire feature to how Battle.net plays.",
-        "copyDialogFeaturesOnly_other": "This switches {{count}} Unspire features to how Battle.net plays.",
+        "copyDialogFeatures_one": "Also switch {{count}} PsiLink feature to how Battle.net plays",
+        "copyDialogFeatures_other": "Also switch {{count}} PsiLink features to how Battle.net plays",
+        "copyDialogFeaturesOnly_one": "This switches {{count}} PsiLink feature to how Battle.net plays.",
+        "copyDialogFeaturesOnly_other": "This switches {{count}} PsiLink features to how Battle.net plays.",
         "copyDialogNotKept": "Your current values won't be kept.",
-        "copyDialogSettings_one": "This replaces {{count}} StarCraft setting in Unspire with your Battle.net value.",
-        "copyDialogSettings_other": "This replaces {{count}} StarCraft settings in Unspire with your Battle.net values.",
+        "copyDialogSettings_one": "This replaces {{count}} StarCraft setting in PsiLink with your Battle.net value.",
+        "copyDialogSettings_other": "This replaces {{count}} StarCraft settings in PsiLink with your Battle.net values.",
         "copyDialogTitle": "Copy Battle.net settings?",
         "copyError": "Couldn't copy the Battle.net settings. Nothing was changed.",
         "customCursorSize": "Custom cursor size",
         "differenceSummary_one": "{{count}} setting differs from Battle.net. Settings that already match aren't listed.",
         "differenceSummary_other": "{{count}} settings differ from Battle.net. Settings that already match aren't listed.",
-        "featuresTitle": "Unspire features",
-        "featureSummary_one": "{{count}} Unspire feature makes the game feel different from Battle.net.",
-        "featureSummary_other": "{{count}} Unspire features make the game feel different from Battle.net.",
-        "intro": "Unspire keeps its own copy of your StarCraft settings, so changes made through Battle.net don't carry over.",
+        "featuresTitle": "PsiLink features",
+        "featureSummary_one": "{{count}} PsiLink feature makes the game feel different from Battle.net.",
+        "featureSummary_other": "{{count}} PsiLink features make the game feel different from Battle.net.",
+        "intro": "PsiLink keeps its own copy of your StarCraft settings, so changes made through Battle.net don't carry over.",
         "matches": "Your settings match Battle.net.",
-        "notFound": "Unspire couldn't read the Battle.net settings file. Launching StarCraft from Battle.net once creates it.",
+        "notFound": "PsiLink couldn't read the Battle.net settings file. Launching StarCraft from Battle.net once creates it.",
         "notSet": "Not set",
         "settingsTitle": "StarCraft settings",
         "table": {
           "battleNet": "Battle.net",
           "setting": "Setting",
-          "shieldBattery": "Unspire"
+          "shieldBattery": "PsiLink"
         },
         "title": "Battle.net"
       },
@@ -3084,7 +3084,7 @@
           "resetChoice": "Reset them to {{preset}}",
           "resetTitle": "Reset to {{preset}}?",
           "resetToLegacyDescription": "Starting fog, cursor sizing, team colors and drag pan switch to the Battle.net behavior.",
-          "resetToRecommendedDescription": "Starting fog, cursor sizing, team colors and drag pan switch to the Unspire defaults.",
+          "resetToRecommendedDescription": "Starting fog, cursor sizing, team colors and drag pan switch to the PsiLink defaults.",
           "switchedTitle": "Switched to {{preset}}"
         },
         "battleNetNote": "To copy your other StarCraft settings from Battle.net, use the Battle.net page.",
@@ -3095,7 +3095,7 @@
           "dragPan": "Drag pan",
           "dragPanDescription": "<0>Recommended</0> pans more slowly and is adjustable in Settings › Input. <2>Legacy</2> keeps the fixed original speed.",
           "footnote": "Your other Battle.net settings carry over either way. Change this later in Settings › Game › Defaults.",
-          "intro": "Unspire tunes a few gameplay details differently from Battle.net, and we recommend giving them a try. If you would rather keep things exactly how you remember them, Legacy leaves everything alone. Whichever you pick also becomes the default for features we add later.",
+          "intro": "PsiLink tunes a few gameplay details differently from Battle.net, and we recommend giving them a try. If you would rather keep things exactly how you remember them, Legacy leaves everything alone. Whichever you pick also becomes the default for features we add later.",
           "overline": "First launch",
           "playerColors": "Player colors",
           "playerColorsDescription": "Shift+Tab colors. <1>Recommended</1>: allies cool, enemies warm, everyone distinct. <3>Legacy</3>: you teal, allies yellow, enemies red.",
@@ -3104,7 +3104,7 @@
           "startingFogDescription": "<0>Recommended</0> shows unexplored terrain dimly. <3>Legacy</3> keeps it black until scouted.",
           "title": "Same game. Your call on the details."
         },
-        "intro": "The preset decides which values Unspire's own gameplay settings start on. It also picks the default for anything added later.",
+        "intro": "The preset decides which values PsiLink's own gameplay settings start on. It also picks the default for anything added later.",
         "legacyDescription": "Matches Battle.net behavior for the settings below.",
         "openBattleNet": "Open Battle.net page",
         "preset": {
@@ -3116,7 +3116,7 @@
           "grabPanAdjustable": "Adjustable",
           "grabPanFixed": "Fixed speed"
         },
-        "recommendedDescription": "Unspire's tuned defaults.",
+        "recommendedDescription": "PsiLink's tuned defaults.",
         "resetToPreset": "Reset to preset",
         "table": {
           "caption": "Amber dot: your value differs from the selected preset.",
@@ -3397,9 +3397,9 @@
           "detectAgain": "Detect again",
           "detectionFailed": "No installation was detected. Make sure StarCraft: Remastered is installed, or choose its folder yourself.",
           "notFound": "StarCraft: Remastered not found",
-          "notFoundHelp": "Unspire needs an up-to-date installation of StarCraft: Remastered. Detect it automatically, or choose the folder it's installed in.",
+          "notFoundHelp": "PsiLink needs an up-to-date installation of StarCraft: Remastered. Detect it automatically, or choose the folder it's installed in.",
           "outdated": "This installation is out of date",
-          "outdatedHelp": "Update StarCraft: Remastered in the Battle.net app, then restart Unspire.",
+          "outdatedHelp": "Update StarCraft: Remastered in the Battle.net app, then restart PsiLink.",
           "ready": "Installed and up to date"
         },
         "keepReplaysAlongsideGames": {
@@ -3617,10 +3617,10 @@
         "title": "Chat"
       },
       "connections": {
-        "description": "Link external accounts to your Unspire profile.",
+        "description": "Link external accounts to your PsiLink profile.",
         "discord": {
           "name": "Discord",
-          "note": "Shows your current lobby, game or replay. Needs the Discord app running on the same computer as Unspire.",
+          "note": "Shows your current lobby, game or replay. Needs the Discord app running on the same computer as PsiLink.",
           "showActivity": "Show my activity on Discord"
         },
         "linkedAccounts": "Linked accounts",
@@ -3632,7 +3632,7 @@
           "disconnect": "Disconnect",
           "disconnectedSnackbar": "Twitch account disconnected.",
           "errors": {
-            "alreadyLinked": "That Twitch account is already linked to another Unspire account.",
+            "alreadyLinked": "That Twitch account is already linked to another PsiLink account.",
             "generic": "Something went wrong linking your Twitch account. Please try again.",
             "invalidState": "Your Twitch linking request expired. Please try again.",
             "notConfigured": "Twitch linking is not available right now."
@@ -3742,27 +3742,27 @@
   },
   "starcraft": {
     "gameVerificationFailed": {
-      "lead": "Unspire couldn't verify your StarCraft or Unspire files, so the game wasn't started.",
+      "lead": "PsiLink couldn't verify your StarCraft or PsiLink files, so the game wasn't started.",
       "matchmakingCost": "Each match that fails to start this way counts toward a matchmaking ban.",
-      "repair": "Run Scan and Repair for StarCraft in the Battle.net app, then try again. If this keeps happening, reinstall Unspire.",
+      "repair": "Run Scan and Repair for StarCraft in the Battle.net app, then try again. If this keeps happening, reinstall PsiLink.",
       "title": "Game files couldn't be verified"
     },
     "shieldbatteryHealth": {
       "bottomContents": "If you are able to, reporting these as false positives to your anti-virus vendor will help this stop happening for other users as well!",
       "checkAgain": "Check again",
       "connectionRestart": "Try restarting your computer. If that doesn't help, check for security or network software that filters local connections.",
-      "connectionUnavailable": "Unspire couldn't open the local connection it uses to talk to the game, so games can't be started until this is fixed.",
-      "middleContents": "This is often the result of installed anti-virus software taking action on false positives. You may need to add exceptions for these files, or tell the software to remove them from quarantine. You can also try re-installing Unspire.",
+      "connectionUnavailable": "PsiLink couldn't open the local connection it uses to talk to the game, so games can't be started until this is fixed.",
+      "middleContents": "This is often the result of installed anti-virus software taking action on false positives. You may need to add exceptions for these files, or tell the software to remove them from quarantine. You can also try re-installing PsiLink.",
       "noProblems": "Your local installation is now free of problems.",
       "rescanFiles": "Rescan files",
       "title": "Installation problems detected",
-      "topContents": "We've detected that the following Unspire files are missing or have been modified:"
+      "topContents": "We've detected that the following PsiLink files are missing or have been modified:"
     },
     "starcraftHealth": {
-      "header": "The following problems need to be corrected before you can play games on Unspire:",
-      "installPathContents": "Your StarCraft path setting does not point to a valid installation. Please correct the value in <2>Settings</2>. If you do not have the game installed, it can be easily downloaded from <5><0>Battle.net</0></5>. You may need to restart Unspire after installation.",
+      "header": "The following problems need to be corrected before you can play games on PsiLink:",
+      "installPathContents": "Your StarCraft path setting does not point to a valid installation. Please correct the value in <2>Settings</2>. If you do not have the game installed, it can be easily downloaded from <5><0>Battle.net</0></5>. You may need to restart PsiLink after installation.",
       "noProblems": "Your local installation is now free of problems.",
-      "starcraftVersionContents": "Your StarCraft installation is out of date. Unspire supports installations of the latest Remastered version from Battle.net. Please install the <2><0>latest version</0></2> and restart Unspire.",
+      "starcraftVersionContents": "Your StarCraft installation is out of date. PsiLink supports installations of the latest Remastered version from Battle.net. Please install the <2><0>latest version</0></2> and restart PsiLink.",
       "title": "Installation problems detected"
     }
   },

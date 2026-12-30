@@ -221,7 +221,7 @@ export function Login() {
   ) : null
 
   return (
-    <AuthLayout title={t('rallyroom.login.title', 'Log in to Unspire')}>
+    <AuthLayout title={t('rallyroom.login.title', 'Log in to PsiLink')}>
       {pendingDeletionNotice ?? (lastError ? <UserErrorDisplay error={lastError} /> : null)}
       <SessionRestoreNotice />
       <StyledForm noValidate={true} onSubmit={submit}>

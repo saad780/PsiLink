@@ -111,15 +111,15 @@ export function BattleNetSettingsCopyDialog({
           {settingCount > 0
             ? t('settings.game.battleNet.copyDialogSettings', {
                 defaultValue:
-                  'This replaces {{count}} StarCraft settings in Unspire with your Battle.net values.',
+                  'This replaces {{count}} StarCraft settings in PsiLink with your Battle.net values.',
                 defaultValue_one:
-                  'This replaces {{count}} StarCraft setting in Unspire with your Battle.net value.',
+                  'This replaces {{count}} StarCraft setting in PsiLink with your Battle.net value.',
                 count: settingCount,
               })
             : t('settings.game.battleNet.copyDialogFeaturesOnly', {
-                defaultValue: 'This switches {{count}} Unspire features to how Battle.net plays.',
+                defaultValue: 'This switches {{count}} PsiLink features to how Battle.net plays.',
                 defaultValue_one:
-                  'This switches {{count}} Unspire feature to how Battle.net plays.',
+                  'This switches {{count}} PsiLink feature to how Battle.net plays.',
                 count: featureCount,
               })}{' '}
           {t('settings.game.battleNet.copyDialogNotKept', "Your current values won't be kept.")}
@@ -130,8 +130,8 @@ export function BattleNetSettingsCopyDialog({
             onChange={event => setSwitchFeatures(event.target.checked)}
             disabled={isCopying}
             label={t('settings.game.battleNet.copyDialogFeatures', {
-              defaultValue: 'Also switch {{count}} Unspire features to how Battle.net plays',
-              defaultValue_one: 'Also switch {{count}} Unspire feature to how Battle.net plays',
+              defaultValue: 'Also switch {{count}} PsiLink features to how Battle.net plays',
+              defaultValue_one: 'Also switch {{count}} PsiLink feature to how Battle.net plays',
               count: featureCount,
             })}
           />

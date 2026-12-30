@@ -247,7 +247,7 @@ export function SplashContent() {
         <LogoLayout>
           <Logo src={logoImage} alt='' />
           <LogoTextAndSubtitle>
-            <LogoText src={logoText} alt='Unspire' />
+            <LogoText src={logoText} alt='PsiLink' />
             <Subtitle>
               {t('landing.splash.subtitle', 'Private multiplayer for StarCraft: Remastered')}
             </Subtitle>
@@ -255,7 +255,7 @@ export function SplashContent() {
         </LogoLayout>
         <Blurb>
           <Trans t={t} i18nKey='landing.splash.blurb'>
-            Unspire is a private multiplayer server that supports official StarCraft: Remastered
+            PsiLink is a private multiplayer server that supports official StarCraft: Remastered
             clients. Download the launcher to host and join games with your friends, watch replays,
             and more!
           </Trans>
@@ -272,7 +272,7 @@ export function SplashContent() {
       </ContentArea>
       <DisclaimerText>
         <Trans t={t} i18nKey='landing.splash.disclaimerText'>
-          StarCraft is a registered trademark of Blizzard Entertainment, Inc. Unspire is developed
+          StarCraft is a registered trademark of Blizzard Entertainment, Inc. PsiLink is developed
           solely by members of the community, unaffiliated with Blizzard, and is not officially
           endorsed or supported by Blizzard.
         </Trans>

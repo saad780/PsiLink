@@ -1,7 +1,7 @@
 import { app } from 'electron'
 import isDev from 'electron-is-dev'
 import path from 'path'
-import { legacyUserDataPath, migrateLegacyUserData } from './legacy-user-data'
+import { legacyUserDataPath, migrateLegacyUserData, profilePath } from './legacy-user-data'
 
 moveLegacyUserData()
 
@@ -31,6 +31,12 @@ export function getUserDataPath(): string {
  */
 function moveLegacyUserData() {
   const userData = app.getPath('userData')
+  const profile = profilePath(userData)
+  if (profile !== userData) {
+    app.setPath('userData', profile)
+    app.setPath('sessionData', profile)
+    return
+  }
   try {
     migrateLegacyUserData(userData)
   } catch (err) {

@@ -70,7 +70,7 @@ export function ShieldBatteryHealthDialog({ onCancel, close }: CommonDialogProps
       {DEV_ERROR && !filesHealthy ? (
         <DevContent>
           <Text>
-            Couldn't find necessary Unspire files, you probably need to run game/build.bat
+            Couldn't find necessary PsiLink files, you probably need to run game/build.bat
           </Text>
         </DevContent>
       ) : null}
@@ -79,7 +79,7 @@ export function ShieldBatteryHealthDialog({ onCancel, close }: CommonDialogProps
         <div>
           <Text>
             <Trans t={t} i18nKey='starcraft.shieldbatteryHealth.topContents'>
-              We've detected that the following Unspire files are missing or have been modified:
+              We've detected that the following PsiLink files are missing or have been modified:
             </Trans>
           </Text>
           <FileList>
@@ -93,7 +93,7 @@ export function ShieldBatteryHealthDialog({ onCancel, close }: CommonDialogProps
             <Trans t={t} i18nKey='starcraft.shieldbatteryHealth.middleContents'>
               This is often the result of installed anti-virus software taking action on false
               positives. You may need to add exceptions for these files, or tell the software to
-              remove them from quarantine. You can also try re-installing Unspire.
+              remove them from quarantine. You can also try re-installing PsiLink.
             </Trans>
           </Text>
 
@@ -111,7 +111,7 @@ export function ShieldBatteryHealthDialog({ onCancel, close }: CommonDialogProps
           <Text>
             {t(
               'starcraft.shieldbatteryHealth.connectionUnavailable',
-              "Unspire couldn't open the local connection it uses to talk to the game, so " +
+              "PsiLink couldn't open the local connection it uses to talk to the game, so " +
                 "games can't be started until this is fixed.",
             )}
           </Text>

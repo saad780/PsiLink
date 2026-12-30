@@ -163,7 +163,7 @@ export function RallyHome() {
           <Mark />
         </HeroArt>
         <header>{t('rallyroom.home.private', 'Private multiplayer')}</header>
-        <h1 aria-label='Unspire'>
+        <h1 aria-label='PsiLink'>
           <Wordmark aria-hidden={true} />
         </h1>
         <p>
@@ -231,7 +231,7 @@ export function RallyHome() {
       <footer>
         {t(
           'rallyroom.home.footer',
-          'The host chooses which controls are available. Unspire is built on ShieldBattery.',
+          'The host chooses which controls are available. PsiLink is built on ShieldBattery.',
         )}
       </footer>
     </Page>

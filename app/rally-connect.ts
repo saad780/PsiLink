@@ -28,21 +28,21 @@ export async function chooseServer() {
     height: 528,
     resizable: false,
     autoHideMenuBar: true,
-    title: 'Unspire',
+    title: 'PsiLink',
     backgroundColor: '#0e0b17',
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
   })
   picker.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   const page = `<!doctype html><html lang="en"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; form-action https://connect.invalid">
-<title>Unspire</title><style>
+<title>PsiLink</title><style>
 body{margin:0;padding:38px 40px;min-height:100vh;box-sizing:border-box;background:radial-gradient(ellipse 80% 55% at 85% -10%,rgb(116 72 240/.35),transparent 70%),#0e0b17;color:#f2eeff;font:15px system-ui}
 header{display:flex;align-items:center;gap:14px;margin:0 0 8px}h1{margin:0;line-height:0}p{color:#b8afd6;margin:0 0 26px;letter-spacing:.3px}
 label{color:#d3cdec}input,button{font:inherit;border-radius:8px;width:100%;padding:12px;box-sizing:border-box}
 input{background:#191230;color:#f2eeff;border:1px solid #3a2482;margin:8px 0 14px;outline:none}input:focus{border-color:#7448f0;box-shadow:0 0 0 3px rgb(116 72 240/.3)}
 button{border:0;background:linear-gradient(135deg,#7448f0,#5631c2);color:#fff;font-weight:600;letter-spacing:.4px;cursor:pointer}button:hover{filter:brightness(1.1)}
 #status{display:block;margin-top:14px;color:#7ef0ff}
-</style><header><svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 64 64"> <defs>  <linearGradient id="arm" x1="0" y1="0" x2="0" y2="1">   <stop offset="0" stop-color="#7ef0ff"/>   <stop offset="0.5" stop-color="#8f66ff"/>   <stop offset="1" stop-color="#5b30da"/>  </linearGradient>  <linearGradient id="core" x1="0" y1="0" x2="0" y2="1">   <stop offset="0" stop-color="#f1ecff"/>   <stop offset="1" stop-color="#b49aff"/>  </linearGradient> </defs> <path d="M4 2 L21.5 28 L32 50 L32 62 L13 36 Z" fill="url(#arm)"/> <path d="M60 2 L42.5 28 L32 50 L32 62 L51 36 Z" fill="url(#arm)"/> <path d="M21.5 5 L42.5 5 L32 40 Z" fill="url(#core)"/></svg><h1 aria-label="Unspire"><svg xmlns="http://www.w3.org/2000/svg" width="168" height="36" viewBox="-2 -5 98 21"> <g fill="none" stroke="#f2eeff" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="1.4">  <path d="M1 1 V13 H9 V1"/>  <path d="M16 13 V1 L24 13 V1"/>  <path d="M39 1 H31 V7 H39 V13 H31"/>  <path d="M46 13 V1 H54 V7 H46"/>  <path d="M70 13 V1 H78 V7 H70 M74.5 8.2 L78 13"/>  <path d="M93 1 H85 V13 H93 M85 7 H91"/> </g> <path d="M60 14.2 L62.2 -4 L64.4 14.2 Z" fill="#f2eeff"/></svg></h1></header><p>Private multiplayer for StarCraft</p>
+</style><header><svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 64 64"><defs><linearGradient id="psi-arms" x2="0" y2="1"><stop stop-color="#79f6ff"/><stop offset=".56" stop-color="#9480ff"/><stop offset="1" stop-color="#6434ef"/></linearGradient><linearGradient id="psi-axis" x2="0" y2="1"><stop stop-color="#ffffff"/><stop offset=".52" stop-color="#dacfff"/><stop offset="1" stop-color="#8250ff"/></linearGradient></defs><path fill="url(#psi-arms)" d="M2 6 17 16 20 30 32 38 44 30 47 16 62 6 54 35 32 50 10 35Z"/><path fill="#5122d2" d="M10 35 20 30 32 38 44 30 54 35 32 50Z"/><path fill="url(#psi-axis)" d="M32 1 39 12 37 51 32 63 27 51 25 12Z"/><path fill="#6c42ff" opacity=".33" d="M32 1 39 12 37 51 32 63Z"/></svg><h1 aria-label="PsiLink"><svg xmlns="http://www.w3.org/2000/svg" width="184" height="36" viewBox="0 0 118 20"><g fill="currentColor" fill-rule="evenodd"><path d="M0 19V1H12L15 4V10L12 13H4V19ZM4 5V9H11V5Z"/><path d="M20 19V15H31V12H23L20 9V4L23 1H35V5H24V8H32L35 11V16L32 19Z"/><path d="M40 19V1H44V19ZM50 1H54V15H64V19H50ZM69 19V1H73V19Z"/><path d="M79 19V1H83L91 12V1H95V19H91L83 8V19Z"/><path d="M101 19V1H105V8H107L113 1H118L110.5 10 118 19H113L107 12H105V19Z"/></g></svg></h1></header><p>Private multiplayer for StarCraft</p>
 <form action="https://connect.invalid/"><label>Server IP address<input autofocus required autocomplete="off" name="ip" list="previous" placeholder="192.0.2.1 or 192.0.2.1:443" maxlength="21" value="${addresses[0] ?? ''}"></label>
 <datalist id="previous">${addresses.map(a => '<option value="' + a + '">').join('')}</datalist>
 <button>Connect to server</button><button name="copy" value="1" style="margin-top:8px;background:#241d3a;color:#f2eeff">Copy server address</button><button formnovalidate name="lan" value="1" style="margin-top:18px;background:transparent;border:1px solid #66528d;color:#7ef0ff">Play on LAN</button><output id="status" aria-live="polite"></output></form></html>`
@@ -84,7 +84,7 @@ button{border:0;background:linear-gradient(135deg,#7448f0,#5631c2);color:#fff;fo
               done(req.errorCode)
               return
             }
-            // Chromium knows neither the Unspire authority nor a private self-signed leaf, so
+            // Chromium knows neither the PsiLink authority nor a private self-signed leaf, so
             // ERR_CERT_AUTHORITY_INVALID is expected for both. A certificate the authority signed
             // is trusted for any server. Otherwise a certificate placed for this IP is required
             // when there is one, and Chromium's own public trust decides when there is none.
@@ -102,7 +102,7 @@ button{border:0;background:linear-gradient(135deg,#7448f0,#5631c2);color:#fff;fo
           signal: AbortSignal.timeout(8000),
         })
         if (!reply.ok || (await reply.json()).rallyRoomProtocol !== 1) {
-          await status('This address is not a compatible Unspire server.')
+          await status('This address is not a compatible PsiLink server.')
           return
         }
         if (picker.isDestroyed()) return

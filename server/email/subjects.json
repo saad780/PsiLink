@@ -1,58 +1,58 @@
 {
   "account-deletion-canceled": {
-    "zh-Hans": "您的 Unspire 账号删除已取消",
-    "en": "Your Unspire account deletion was canceled",
-    "ko": "Unspire 계정 삭제가 취소되었습니다",
-    "ru": "Удаление учетной записи Unspire отменено",
-    "es": "Se canceló la eliminación de tu cuenta de Unspire"
+    "zh-Hans": "您的 PsiLink 账号删除已取消",
+    "en": "Your PsiLink account deletion was canceled",
+    "ko": "PsiLink 계정 삭제가 취소되었습니다",
+    "ru": "Удаление учетной записи PsiLink отменено",
+    "es": "Se canceló la eliminación de tu cuenta de PsiLink"
   },
   "account-deletion-scheduled": {
-    "zh-Hans": "您的 Unspire 账号将被删除",
-    "en": "Your Unspire account is scheduled for deletion",
-    "ko": "Unspire 계정 삭제 예정 안내",
-    "ru": "Удаление учетной записи Unspire запланировано",
-    "es": "Tu cuenta de Unspire está programada para eliminarse"
+    "zh-Hans": "您的 PsiLink 账号将被删除",
+    "en": "Your PsiLink account is scheduled for deletion",
+    "ko": "PsiLink 계정 삭제 예정 안내",
+    "ru": "Удаление учетной записи PsiLink запланировано",
+    "es": "Tu cuenta de PsiLink está programada para eliminarse"
   },
   "email-change": {
-    "zh-Hans": "Unspire 电子邮箱已更改",
-    "en": "Unspire Email Changed",
-    "ko": "Unspire 이메일 주소 변경",
-    "ru": "Адрес электронной почты Unspire изменен",
-    "es": "Correo electrónico de Unspire cambiado"
+    "zh-Hans": "PsiLink 电子邮箱已更改",
+    "en": "PsiLink Email Changed",
+    "ko": "PsiLink 이메일 주소 변경",
+    "ru": "Адрес электронной почты PsiLink изменен",
+    "es": "Correo electrónico de PsiLink cambiado"
   },
   "email-verification": {
-    "zh-Hans": "Unspire 电子邮箱验证",
-    "en": "Unspire Email Verification",
-    "ko": "Unspire 이메일 인증",
-    "ru": "Подтверждение адреса электронной почты Unspire",
-    "es": "Verificación de correo electrónico de Unspire"
+    "zh-Hans": "PsiLink 电子邮箱验证",
+    "en": "PsiLink Email Verification",
+    "ko": "PsiLink 이메일 인증",
+    "ru": "Подтверждение адреса электронной почты PsiLink",
+    "es": "Verificación de correo electrónico de PsiLink"
   },
   "login-name-change": {
-    "zh-Hans": "Unspire 登录名已更改",
-    "en": "Unspire Login Name Changed",
-    "ko": "Unspire 아이디 변경",
-    "ru": "Логин Unspire изменен",
-    "es": "Nombre de inicio de sesión de Unspire cambiado"
+    "zh-Hans": "PsiLink 登录名已更改",
+    "en": "PsiLink Login Name Changed",
+    "ko": "PsiLink 아이디 변경",
+    "ru": "Логин PsiLink изменен",
+    "es": "Nombre de inicio de sesión de PsiLink cambiado"
   },
   "password-change": {
-    "zh-Hans": "Unspire 密码已更改",
-    "en": "Unspire Password Changed",
-    "ko": "Unspire 비밀번호 변경",
-    "ru": "Пароль Unspire изменен",
-    "es": "Contraseña de Unspire cambiada"
+    "zh-Hans": "PsiLink 密码已更改",
+    "en": "PsiLink Password Changed",
+    "ko": "PsiLink 비밀번호 변경",
+    "ru": "Пароль PsiLink изменен",
+    "es": "Contraseña de PsiLink cambiada"
   },
   "password-reset": {
-    "zh-Hans": "Unspire 密码重置",
-    "en": "Unspire Password Reset",
-    "ko": "Unspire 비밀번호 재설정",
-    "ru": "Сброс пароля Unspire",
-    "es": "Restablecimiento de contraseña de Unspire"
+    "zh-Hans": "PsiLink 密码重置",
+    "en": "PsiLink Password Reset",
+    "ko": "PsiLink 비밀번호 재설정",
+    "ru": "Сброс пароля PsiLink",
+    "es": "Restablecimiento de contraseña de PsiLink"
   },
   "username-recovery": {
-    "zh-Hans": "找回 Unspire 用户名",
-    "en": "Unspire Username Recovery",
-    "ko": "Unspire 아이디 복구",
-    "ru": "Восстановление имени пользователя Unspire",
-    "es": "Recuperación de nombre de usuario de Unspire"
+    "zh-Hans": "找回 PsiLink 用户名",
+    "en": "PsiLink Username Recovery",
+    "ko": "PsiLink 아이디 복구",
+    "ru": "Восстановление имени пользователя PsiLink",
+    "es": "Recuperación de nombre de usuario de PsiLink"
   }
 }

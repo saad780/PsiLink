@@ -19,8 +19,8 @@ export const channelInvitePageMetadata: PageMetadataResolver = async (params, co
   return {
     url: context.canonicalHost + urlPath`/chat/invite/${params.token}`,
     type: 'website',
-    title: "You've been invited to a private channel on Unspire",
-    description: 'Join the conversation in a private chat channel on Unspire.',
+    title: "You've been invited to a private channel on PsiLink",
+    description: 'Join the conversation in a private chat channel on PsiLink.',
     image: defaultPageImage(context),
     noindex: true,
   }

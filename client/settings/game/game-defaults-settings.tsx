@@ -255,7 +255,7 @@ export function GameDefaultsSettings() {
   const presetDescriptions: Readonly<Record<GameDefaultsPreset, string>> = {
     [GameDefaultsPreset.Recommended]: t(
       'settings.game.defaults.recommendedDescription',
-      "Unspire's tuned defaults.",
+      "PsiLink's tuned defaults.",
     ),
     [GameDefaultsPreset.Legacy]: t(
       'settings.game.defaults.legacyDescription',
@@ -269,7 +269,7 @@ export function GameDefaultsSettings() {
         <SettingsSectionDescription>
           {t(
             'settings.game.defaults.intro',
-            "The preset decides which values Unspire's own gameplay settings start on. It " +
+            "The preset decides which values PsiLink's own gameplay settings start on. It " +
               'also picks the default for anything added later.',
           )}
         </SettingsSectionDescription>

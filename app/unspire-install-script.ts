@@ -1,8 +1,8 @@
 import { UNSPIRE_UPDATED_FLAG } from '../common/unspire-update'
 
 /**
- * A command script that runs `installer` silently once Unspire has closed, then starts `exe` again
- * with `args` (whatever Unspire was started with, so a shortcut's options carry over) and the flag
+ * A command script that runs `installer` silently once PsiLink has closed, then starts `exe` again
+ * with `args` (whatever PsiLink was started with, so a shortcut's options carry over) and the flag
  * that has it reconnect to the same server. Batch files expand `%`, so it is doubled; an argument
  * holding a quote can't be passed through and is left out.
  */

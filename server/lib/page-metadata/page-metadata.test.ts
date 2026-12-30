@@ -41,7 +41,7 @@ const CONTEXT: PageMetadataContext = {
 const DEFAULT_METADATA: PageMetadata = {
   url: 'https://shieldbattery.net',
   type: 'website',
-  title: 'Unspire',
+  title: 'PsiLink',
   description: 'Private multiplayer for StarCraft: Remastered.',
   image: 'https://shieldbattery.net/images/logo-and-text-1200x630.png',
 }
@@ -87,14 +87,14 @@ describe('page-metadata/page-metadata', () => {
 
     const result = await resolvePageMetadata('/news/abc123', CONTEXT)
 
-    expect(result).toEqual({ ...metadata, title: 'A post · Unspire' })
+    expect(result).toEqual({ ...metadata, title: 'A post · PsiLink' })
   })
 
   test('leaves a title that already ends with the site name unattributed', async () => {
     const metadata: PageMetadata = {
       url: 'https://shieldbattery.net/news/abc123',
       type: 'article',
-      title: 'Unspire 9.2 Release Notes Unspire',
+      title: 'PsiLink 9.2 Release Notes PsiLink',
       description: 'A description',
       image: 'https://cdn.example.com/image.jpg',
     }
@@ -141,7 +141,7 @@ describe('page-metadata/page-metadata', () => {
     expect(result).toEqual({
       url: 'https://staging.example.com',
       type: 'website',
-      title: 'Unspire',
+      title: 'PsiLink',
       description: 'Private multiplayer for StarCraft: Remastered.',
       image: 'https://staging.example.com/images/logo-and-text-1200x630.png',
     })
@@ -191,9 +191,9 @@ describe('page-metadata/page-metadata', () => {
     expect(result).toEqual({
       url: 'https://shieldbattery.net/download',
       type: 'website',
-      title: 'Download Unspire',
+      title: 'Download PsiLink',
       description:
-        'Download Unspire to play StarCraft: Brood War online with modern matchmaking, ' +
+        'Download PsiLink to play StarCraft: Brood War online with modern matchmaking, ' +
         'ladder rankings, leagues, and more.',
       image: 'https://shieldbattery.net/images/logo-and-text-1200x630.png',
     })
@@ -205,8 +205,8 @@ describe('page-metadata/page-metadata', () => {
     expect(result).toEqual({
       url: 'https://shieldbattery.net/chat/invite/Xu0AAAAAQACAAAAAAAAAAQ',
       type: 'website',
-      title: "You've been invited to a private channel on Unspire",
-      description: 'Join the conversation in a private chat channel on Unspire.',
+      title: "You've been invited to a private channel on PsiLink",
+      description: 'Join the conversation in a private chat channel on PsiLink.',
       image: 'https://shieldbattery.net/images/logo-and-text-1200x630.png',
       noindex: true,
     })
@@ -223,9 +223,9 @@ describe('page-metadata/page-metadata', () => {
     const ladder = await resolvePageMetadata('/guides/ladder', CONTEXT)
 
     expect(matchmaking.url).toBe('https://shieldbattery.net/guides/matchmaking')
-    expect(matchmaking.title).toBe('How matchmaking works in Unspire')
+    expect(matchmaking.title).toBe('How matchmaking works in PsiLink')
     expect(ladder.url).toBe('https://shieldbattery.net/guides/ladder')
-    expect(ladder.title).toBe('How the ladder works in Unspire')
+    expect(ladder.title).toBe('How the ladder works in PsiLink')
   })
 
   test('matches a static route registered with a trailing wildcard', async () => {
@@ -234,8 +234,8 @@ describe('page-metadata/page-metadata', () => {
     expect(result).toEqual({
       url: 'https://shieldbattery.net/ladder',
       type: 'website',
-      title: 'Unspire Ladder · Unspire',
-      description: 'See the best StarCraft: Brood War players on the Unspire ladder rankings.',
+      title: 'PsiLink Ladder · PsiLink',
+      description: 'See the best StarCraft: Brood War players on the PsiLink ladder rankings.',
       image: 'https://shieldbattery.net/images/logo-and-text-1200x630.png',
     })
   })

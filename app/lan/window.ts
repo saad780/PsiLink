@@ -24,7 +24,7 @@ export async function openLanWindow(
     height: 660,
     minWidth: 680,
     minHeight: 550,
-    title: 'Unspire · LAN',
+    title: 'PsiLink · LAN',
     backgroundColor: '#100e19',
     webPreferences: {
       preload: path.join(assets, 'preload.js'),
@@ -120,7 +120,7 @@ export async function openLanWindow(
         pending = true
         draw()
         if (!manager.isGameServerAvailable())
-          throw new Error('The local game service is unavailable. Restart Unspire.')
+          throw new Error('The local game service is unavailable. Restart PsiLink.')
         const { starcraftPath } = await local.get()
         if (!starcraftPath || !(await checkStarcraftPath(starcraftPath)).version) {
           const folder = await dialog.showOpenDialog(window, {

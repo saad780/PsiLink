@@ -41,8 +41,8 @@ describe('client/lobbies/join-code-input', () => {
       ).toBeUndefined()
     })
 
-    test('accepts the prod scheme URL', () => {
-      expect(parseJoinCodeInput(`unspire://lobbies/${LOBBY_ID}`)).toEqual({
+    test.each(['psilink', 'unspire', 'rallyroom'])('accepts %s invitations', scheme => {
+      expect(parseJoinCodeInput(`${scheme}://lobbies/${LOBBY_ID}`)).toEqual({
         kind: 'lobbyId',
         id: LOBBY_ID,
       })

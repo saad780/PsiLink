@@ -9,10 +9,9 @@ const UNSPIRE_AUTHORITY = new X509Certificate(UNSPIRE_AUTHORITY_PEM)
 
 /**
  * Folders in the user's home directory that hold pinned server certificates, in lookup order.
- * `.rallyroom` is the folder builds released under the RallyRoom name read, so certificates players
- * already placed there keep working.
+ * Keep both previous folder names so existing pins continue to work after each rename.
  */
-const CERTIFICATE_FOLDERS = ['.unspire', '.rallyroom']
+const CERTIFICATE_FOLDERS = ['.psilink', '.unspire', '.rallyroom']
 
 /** An operator can distribute a public, self-signed server certificate privately. No key or
  * certificate ever comes from a network response. The pin is scoped to this app and this IP. */
@@ -50,7 +49,7 @@ export function verifyPrivateCertificate(
 }
 
 /**
- * Whether `presented` is a server certificate for `host` that `authority` (the Unspire authority,
+ * Whether `presented` is a server certificate for `host` that `authority` (the PsiLink authority,
  * unless a test gives another) signed, with both inside their validity periods at `now`. A
  * certificate the authority signed is trusted for any server without a file placed for it.
  */

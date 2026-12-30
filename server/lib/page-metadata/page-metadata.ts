@@ -50,43 +50,43 @@ const ROUTES: ReadonlyArray<RouteDefinition> = [
 
   staticRoute(
     '/download',
-    'Download Unspire',
-    'Download Unspire to play StarCraft: Brood War online with modern matchmaking, ladder ' +
+    'Download PsiLink',
+    'Download PsiLink to play StarCraft: Brood War online with modern matchmaking, ladder ' +
       'rankings, leagues, and more.',
   ),
-  staticRoute('/faq', 'Unspire FAQ', 'Answers to frequently asked questions about Unspire.'),
+  staticRoute('/faq', 'PsiLink FAQ', 'Answers to frequently asked questions about PsiLink.'),
   staticRoute(
     '/guides/matchmaking',
-    'How matchmaking works in Unspire',
-    'How the Unspire matchmaker picks who plays together, and why a game can start without ' +
+    'How matchmaking works in PsiLink',
+    'How the PsiLink matchmaker picks who plays together, and why a game can start without ' +
       "you while you're in the queue.",
   ),
   staticRoute(
     '/guides/ladder',
-    'How the ladder works in Unspire',
-    'How MMR, points and divisions work on the Unspire ladder, and why ranks use points.',
+    'How the ladder works in PsiLink',
+    'How MMR, points and divisions work on the PsiLink ladder, and why ranks use points.',
   ),
   staticRoute(
     '/rules',
-    'Unspire Platform Rules',
-    'The rules for fair play, chat, and profiles that everyone on Unspire is expected to ' +
+    'PsiLink Platform Rules',
+    'The rules for fair play, chat, and profiles that everyone on PsiLink is expected to ' +
       'follow.',
   ),
   staticRoute(
     '/ladder/*?',
-    'Unspire Ladder',
-    'See the best StarCraft: Brood War players on the Unspire ladder rankings.',
+    'PsiLink Ladder',
+    'See the best StarCraft: Brood War players on the PsiLink ladder rankings.',
   ),
   staticRoute(
     '/leagues',
-    'Unspire Leagues',
-    'Compete against other StarCraft: Brood War players in leagues on Unspire.',
+    'PsiLink Leagues',
+    'Compete against other StarCraft: Brood War players in leagues on PsiLink.',
   ),
-  staticRoute('/news', 'Unspire News', 'The latest news and updates from Unspire.'),
+  staticRoute('/news', 'PsiLink News', 'The latest news and updates from PsiLink.'),
   staticRoute(
     '/live',
-    'Unspire Live Streams',
-    'Watch Unspire players streaming StarCraft: Brood War live right now.',
+    'PsiLink Live Streams',
+    'Watch PsiLink players streaming StarCraft: Brood War live right now.',
   ),
 ]
 
@@ -96,7 +96,7 @@ const PARSED_ROUTES = ROUTES.map(({ pattern, resolver }) => ({
   resolver,
 }))
 
-const SITE_NAME = 'Unspire'
+const SITE_NAME = 'PsiLink'
 const TITLE_ATTRIBUTION_SEPARATOR = ' · '
 
 /**

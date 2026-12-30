@@ -135,7 +135,7 @@ export function ConnectionSettings() {
         snackbarController.showSnackbar(
           t(
             'settings.user.connections.twitch.errors.alreadyLinked',
-            'That Twitch account is already linked to another Unspire account.',
+            'That Twitch account is already linked to another PsiLink account.',
           ),
         )
         break
@@ -305,7 +305,7 @@ export function ConnectionSettings() {
         <SectionDescription>
           {t(
             'settings.user.connections.description',
-            'Link external accounts to your Unspire profile.',
+            'Link external accounts to your PsiLink profile.',
           )}
         </SectionDescription>
 
@@ -383,7 +383,7 @@ function DiscordActivitySection() {
         {t(
           'settings.user.connections.discord.note',
           'Shows your current lobby, game or replay. Needs the Discord app running on the same ' +
-            'computer as Unspire.',
+            'computer as PsiLink.',
         )}
       </ServiceNote>
     </Section>

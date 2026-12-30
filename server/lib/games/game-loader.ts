@@ -489,7 +489,7 @@ function getGeneralGameSetup({
 
     return {
       gameId,
-      name: 'Unspire Lobby',
+      name: 'PsiLink Lobby',
       enhancements: gameConfig.gameSourceExtra?.enhancements,
       map: toMapInfoJson(map),
       gameType: gameConfig.gameType,
@@ -508,7 +508,7 @@ function getGeneralGameSetup({
   } else if (gameConfig.gameSource === GameSource.Matchmaking) {
     return {
       gameId,
-      name: 'Unspire Matchmaking',
+      name: 'PsiLink Matchmaking',
       map: toMapInfoJson(map),
       gameType: gameConfig.gameType,
       gameSubType: gameConfig.gameSubType,

@@ -3,7 +3,7 @@ import { UNSPIRE_RELEASE_KEY_PEM } from './unspire-release-key'
 
 const RELEASE_KEY = createPublicKey(UNSPIRE_RELEASE_KEY_PEM)
 
-/** An Unspire release, as the signed manifest in a server's /updates/update.json describes it. */
+/** A PsiLink release, as the signed manifest in a server's /updates/update.json describes it. */
 export interface UpdateManifest {
   version: string
   /** The installer's file name in /updates/. */
@@ -34,6 +34,7 @@ export function readUpdateManifest(body: string, key: KeyObject = RELEASE_KEY) {
       Buffer.from(outer.signature, 'base64'),
     )
     if (!signed) return undefined
+    // Installed Unspire clients require the original signed product and installer names.
     const m = JSON.parse(outer.manifest)
     if (
       m?.product !== 'Unspire' ||

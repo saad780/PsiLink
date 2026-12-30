@@ -41,7 +41,7 @@ export function PolicyUpdateNotificationUi({
       text={
         <span>
           <Trans t={t} i18nKey='policy.policyUpdateNotification'>
-            Unspire's{' '}
+            PsiLink's{' '}
             <a
               href='#'
               onClick={e => {

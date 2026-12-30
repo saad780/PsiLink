@@ -29,12 +29,12 @@ function megabytes(bytes) {
   return `${Math.round(bytes / 1024 / 1024)} MB`
 }
 
-const WORDMARK = `<svg class="wordmark" viewBox="-2 -5 98 21" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="1.4"><path d="M1 1 V13 H9 V1"/><path d="M16 13 V1 L24 13 V1"/><path d="M39 1 H31 V7 H39 V13 H31"/><path d="M46 13 V1 H54 V7 H46"/><path d="M70 13 V1 H78 V7 H70 M74.5 8.2 L78 13"/><path d="M93 1 H85 V13 H93 M85 7 H91"/></g><path d="M60 14.2 L62.2 -4 L64.4 14.2 Z" fill="currentColor"/></svg>`
+const WORDMARK = `<svg xmlns="http://www.w3.org/2000/svg" class="wordmark" aria-hidden="true" viewBox="0 0 118 20"><g fill="currentColor" fill-rule="evenodd"><path d="M0 19V1H12L15 4V10L12 13H4V19ZM4 5V9H11V5Z"/><path d="M20 19V15H31V12H23L20 9V4L23 1H35V5H24V8H32L35 11V16L32 19Z"/><path d="M40 19V1H44V19ZM50 1H54V15H64V19H50ZM69 19V1H73V19Z"/><path d="M79 19V1H83L91 12V1H95V19H91L83 8V19Z"/><path d="M101 19V1H105V8H107L113 1H118L110.5 10 118 19H113L107 12H105V19Z"/></g></svg>`
 
 const WINDOWS = `<svg viewBox="0 0 20 20" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M0 0h9.4v9.4H0zm10.6 0H20v9.4h-9.4zM0 10.6h9.4V20H0zm10.6 0H20V20h-9.4z"/></svg>`
 const DOWNLOAD = `<svg viewBox="0 0 20 20" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 1v12m-5-5 5 5 5-5M2 13v5h16v-5"/></svg>`
 const EXPAND = `<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 8V2h6m4 0h6v6m0 4v6h-6m-4 0H2v-6"/></svg>`
-const LOGO = `<a class="lockup" href="/" aria-label="Unspire home"><img src="/assets/mark.svg" alt="" width="32" height="32">${WORDMARK}</a>`
+const LOGO = `<a class="lockup" href="/" aria-label="PsiLink home"><img src="/assets/mark.svg?v=2" alt="" width="32" height="32">${WORDMARK}</a>`
 
 function layout({ title, description, active, body }) {
   const nav = [
@@ -55,8 +55,10 @@ function layout({ title, description, active, body }) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
+<meta property="og:site_name" content="PsiLink">
+<meta property="og:image" content="https://psilink.phaise.com/assets/logo-and-text-1200x630.png">
 <meta name="color-scheme" content="dark">
-<link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/mark.svg?v=2" type="image/svg+xml">
 <link rel="preload" href="/assets/sofia.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/site.css?v=5">
 </head>
@@ -66,7 +68,7 @@ function layout({ title, description, active, body }) {
   <div class="wrap">
     ${LOGO}
     <nav aria-label="Main">${nav}</nav>
-    <a class="github" href="${GITHUB}" aria-label="Unspire on GitHub" rel="noopener">
+    <a class="github" href="${GITHUB}" aria-label="PsiLink on GitHub" rel="noopener">
       <img width="20" height="20" src="/assets/github.svg" alt=""><span>GitHub</span>
     </a>
   </div>
@@ -82,7 +84,7 @@ ${body}
       <a href="/credits">Credits</a>
       <a href="${SOURCE}" rel="noopener">Source code</a>
     </div>
-    <p>Unspire is a free, open-source fork of <a href="https://github.com/ShieldBattery/ShieldBattery" rel="noopener">ShieldBattery</a> under the <a href="${GITHUB}/blob/${BRANCH}/LICENSE">MIT License</a>.</p>
+    <p>PsiLink is a free, open-source fork of <a href="https://github.com/ShieldBattery/ShieldBattery" rel="noopener">ShieldBattery</a> under the <a href="${GITHUB}/blob/${BRANCH}/LICENSE">MIT License</a>.</p>
     <p class="fine">${esc(TRADEMARKS)}</p>
   </div>
 </footer>
@@ -110,7 +112,7 @@ function downloadBlock(latest, userAgent) {
     ${primary || windows + linux}
     ${primary ? '<a class="guide-link" href="#play">How to play</a>' : ''}
   </div>
-  <p class="download-note"><a href="/changelog" aria-label="Unspire ${esc(latest.version)} release notes">v${esc(latest.version)}</a>${details}</p>
+  <p class="download-note"><a href="/changelog" aria-label="PsiLink ${esc(latest.version)} release notes">v${esc(latest.version)}</a>${details}</p>
   <p class="all-downloads">
     ${primary && latest.linux ? '<a href="/download/windows">Windows (.exe)</a><a href="/download/linux">Linux (.zip)</a>' : ''}
     <a href="${LINUX_GUIDE}">Linux setup</a>
@@ -166,15 +168,15 @@ export function homePage(builds, userAgent = '') {
 </details>`,
   ).join('\n')
   return layout({
-    title: 'Unspire — private multiplayer for StarCraft: Remastered',
+    title: 'PsiLink — private multiplayer for StarCraft: Remastered',
     description:
-      'Play StarCraft: Remastered with friends on LAN or a private server. Download Unspire for Windows or Linux with Wine, preview the race HUDs and learn how to host a match.',
+      'Play StarCraft: Remastered with friends on LAN or a private server. Download PsiLink for Windows or Linux with Wine, preview the race HUDs and learn how to host a match.',
     active: 'home',
     body: `<section class="hero">
   <div class="wrap">
     <div class="intro">
       <h1>StarCraft with<br>your friends.</h1>
-      <p class="lead">Unspire is a free launcher for StarCraft: Remastered. Play on LAN or a private server. Keep the classic controls or select up to 48 units at once.</p>
+      <p class="lead">PsiLink, formerly Unspire, is a free launcher for StarCraft: Remastered. Play on LAN or a private server. Keep the classic controls or select up to 48 units at once.</p>
       ${downloadBlock(builds[0], userAgent)}
     </div>
     ${landscapes()}
@@ -247,13 +249,13 @@ export function feedbackPage({ messages, versions, query, version, current, page
     ? '<p class="feedback-empty">No messages match these filters. <a href="/feedback">Show all feedback</a></p>'
     : '<p class="feedback-empty">No messages yet. When a player sends feedback from Home or the F10 menu, it will appear here.</p>'
   return layout({
-    title: 'Player feedback — Unspire',
-    description: 'Player feedback sent from the Unspire launcher.',
+    title: 'Player feedback — PsiLink',
+    description: 'Player feedback sent from the PsiLink launcher.',
     active: 'feedback',
     body: `<section class="wrap feedback">
       <div class="page-head">
         <h1>Player feedback</h1>
-        <p class="lead">Messages from the Unspire launcher, newest first.</p>
+        <p class="lead">Messages from the PsiLink launcher, newest first.</p>
       </div>
       <form action="/feedback" method="get" role="search">
         <input type="search" name="q" aria-label="Search by player or message" placeholder="Search by player or message" value="${esc(query)}" maxlength="160">
@@ -280,7 +282,7 @@ export function changelogPage(builds) {
         .map(
           (b, i) => `<article class="build wrap">
   <header>
-    <h2>Unspire ${esc(b.version)}${i === 0 ? ' <span class="badge">Latest</span>' : ''}</h2>
+    <h2>${esc(b.brand ?? 'PsiLink')} ${esc(b.version)}${i === 0 ? ' <span class="badge">Latest</span>' : ''}</h2>
     <p class="meta">${esc(date(b.date))} · <a href="${GITHUB}/commit/${esc(b.commit)}" rel="noopener"><code>${esc(b.commit.slice(0, 7))}</code></a> · <a href="${esc(b.page)}" rel="noopener">GitHub release</a></p>
     <a class="installer" href="${esc(b.installer.url)}">${WINDOWS}Windows (${esc(megabytes(b.installer.size))})</a>
     ${b.linux ? `<a class="installer" href="${esc(b.linux.url)}">Linux (${esc(megabytes(b.linux.size))})</a>` : ''}
@@ -291,8 +293,8 @@ export function changelogPage(builds) {
         .join('\n')
     : '<p class="wrap">No release information is available right now.</p>'
   return layout({
-    title: 'Changelog — Unspire',
-    description: 'Every Unspire build, with what changed.',
+    title: 'Changelog — PsiLink',
+    description: 'Every PsiLink build, with what changed.',
     active: 'changelog',
     body: `<section class="page-head wrap">
   <h1>Changelog</h1>
@@ -330,22 +332,22 @@ export function creditsPage(thirdParty) {
 </section>`,
   ).join('\n')
   const generated = thirdParty
-    ? `<p>Every open-source package in Unspire ${esc(thirdParty.version)} (<code>${esc(thirdParty.commit.slice(0, 7))}</code>), listed by the build itself. Each installer also carries the full license texts.</p>
+    ? `<p>Every open-source package in PsiLink ${esc(thirdParty.version)} (<code>${esc(thirdParty.commit.slice(0, 7))}</code>), listed by the build itself. Each installer also carries the full license texts.</p>
 ${packageTable('Rust crates (game DLL)', thirdParty.rust)}
 ${packageTable('JavaScript packages (app, client and server)', thirdParty.npm)}`
     : `<p>The package list is unavailable right now. Each installer includes the full license texts.</p>`
   return layout({
-    title: 'Credits — Unspire',
-    description: 'The projects, people and packages Unspire is built on.',
+    title: 'Credits — PsiLink',
+    description: 'The projects, people and packages PsiLink is built on.',
     active: 'credits',
     body: `<section class="page-head wrap">
   <h1>Credits</h1>
-  <p class="lead">The people, projects and licenses behind Unspire.</p>
+  <p class="lead">The people, projects and licenses behind PsiLink.</p>
 </section>
 ${sections}
 <section class="credit-group wrap">
   <h2>Website assets</h2>
-  <p>The map landscapes and race icons come from ShieldBattery. The game screenshots show Unspire’s custom race consoles.</p>
+  <p>The map landscapes and race icons come from ShieldBattery. The game screenshots show PsiLink’s custom race consoles.</p>
   <p>Website fonts are subsets of <a href="/assets/inter-license.txt">Inter</a> and <a href="/assets/sofia-license.txt">Sofia Sans</a>, used under the SIL Open Font License.</p>
 </section>
 <section class="credit-group wrap">
@@ -357,8 +359,8 @@ ${sections}
 
 export function notFoundPage(message = "That page doesn't exist.") {
   return layout({
-    title: 'Unspire',
-    description: 'Unspire',
+    title: 'PsiLink',
+    description: 'PsiLink',
     active: '',
     body: `<section class="page-head wrap"><h1>${esc(message)}</h1><p><a href="/">Back to the home page</a></p></section>`,
   })

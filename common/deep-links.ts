@@ -6,6 +6,13 @@
  * channel's server, which beats rejecting it as unrecognizable.
  */
 export const DEEP_LINK_SCHEMES = {
+  production: 'psilink',
+  staging: 'psilink-staging',
+  local: 'psilink-local',
+} as const
+
+/** Keep invite and replay links made by Unspire builds usable. */
+export const UNSPIRE_DEEP_LINK_SCHEMES = {
   production: 'unspire',
   staging: 'unspire-staging',
   local: 'unspire-local',
@@ -24,6 +31,7 @@ export const LEGACY_DEEP_LINK_SCHEMES = {
 /** Every deep-link scheme any channel registers; the allowlist for parsing pasted links. */
 export const ALL_DEEP_LINK_SCHEMES: ReadonlyArray<string> = [
   ...Object.values(DEEP_LINK_SCHEMES),
+  ...Object.values(UNSPIRE_DEEP_LINK_SCHEMES),
   ...Object.values(LEGACY_DEEP_LINK_SCHEMES),
 ]
 

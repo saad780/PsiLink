@@ -1,11 +1,11 @@
-// Unspire releases for the in-app updater. The app installs an update only when its manifest carries
+// PsiLink releases for the in-app updater. The app installs an update only when its manifest carries
 // a signature from the release key whose public half ships in the app (app/unspire-release-key.ts),
 // whichever server it came from. Keep the release key on the operator's machine and out of Git.
 //
 //   node deployment/unspire/release.mjs create-key <key dir>
 //   node deployment/unspire/release.mjs publish <key dir> <updates dir> <installer> [--required]
 //
-// `publish` copies Unspire-setup-<version>.exe into the updates directory the gateway serves at
+// `publish` copies PsiLink-setup-<version>.exe into the updates directory the gateway serves at
 // /updates/, then writes update.json: the signed manifest players' apps check. --required makes the
 // update one the app asks for without a "Later" choice. The previous installer is kept, older ones
 // removed.
@@ -58,10 +58,11 @@ if (command === 'create-key') {
 } else if (command === 'publish') {
   const required = rest.includes('--required')
   const [updatesArg, installerArg] = rest.filter(a => a !== '--required')
-  const file = basename(installerArg ?? '')
+  // Keep the signed wire format accepted by existing clients, including the installer name.
+  const file = basename(installerArg ?? '').replace(/^PsiLink-setup-/, 'Unspire-setup-')
   const version = INSTALLER.exec(file)?.[1]
   if (!version)
-    throw Error('Usage: publish <key dir> <updates dir> <Unspire-setup-x.y.z.exe> [--required]')
+    throw Error('Usage: publish <key dir> <updates dir> <PsiLink-setup-x.y.z.exe> [--required]')
   const privateKey = createPrivateKey(readFileSync(join(realpathSync(keyArg), 'release.key')))
   const publicKey = createPublicKey(privateKey)
   // The gateway's nginx reads these as another user: the files are public, unlike the key.
@@ -106,7 +107,7 @@ if (command === 'create-key') {
     if (!keep.has(name)) rmSync(join(updates, name))
   }
   console.log(
-    `Published Unspire ${version}${required ? ' (required)' : ''}: ${installer.length} bytes, ` +
+    `Published PsiLink ${version}${required ? ' (required)' : ''}: ${installer.length} bytes, ` +
       `kept ${[...keep].filter(Boolean).join(', ')}`,
   )
 } else {
