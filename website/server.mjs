@@ -1,5 +1,5 @@
 // The PsiLink website: home, changelog and credits, with downloads from the build pipeline's GitHub
-// releases. No dependencies and no browser scripts.
+// releases. Only the homepage uses a browser script, for the map slideshow.
 import { readFile } from 'node:fs/promises'
 import http from 'node:http'
 import path from 'node:path'
@@ -17,6 +17,7 @@ const feedback = openFeedback(
 const ASSETS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'assets')
 const TYPES = {
   '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.webp': 'image/webp',
@@ -85,6 +86,7 @@ async function route(req, res) {
   switch (url.pathname) {
     case '/':
       html(res, 200, homePage(await safeBuilds(), req.headers['user-agent']), {
+        'content-security-policy': SECURITY_HEADERS['content-security-policy'] + "; script-src 'self'",
         vary: 'User-Agent',
         'cache-control': 'private, no-cache, no-transform',
       })

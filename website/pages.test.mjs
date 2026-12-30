@@ -21,6 +21,23 @@ test('the homepage links to the current download and shows its release details',
   assert.doesNotMatch(html, /1\.2\.2/)
 })
 
+test('the homepage selects and prioritizes the same random map on first paint', t => {
+  const maps = ['ashworld', 'jungle', 'ice', 'space']
+  let index = 0
+  t.mock.method(Math, 'random', () => (index + 0.5) / maps.length)
+  for (; index < maps.length; index++) {
+    const html = homePage([latest])
+    const choices = [...html.matchAll(/name="landscape"[^>]*value="(\w+)"[^>]*>/g)]
+    assert.deepEqual(choices.map(m => m[1]), maps)
+    assert.deepEqual(choices.filter(m => m[0].includes(' checked')).map(m => m[1]), [maps[index]])
+    const priority = [...html.matchAll(/src="\/assets\/(\w+)\.webp"[^>]*fetchpriority="high"/g)]
+    assert.deepEqual(priority.map(m => m[1]), [maps[index]])
+    assert.match(html, /<script defer src="\/assets\/landscapes\.js"/)
+  }
+  assert.doesNotMatch(changelogPage([latest]), /<script/)
+  assert.doesNotMatch(creditsPage(), /<script/)
+})
+
 test('a missing release feed keeps setup instructions and alternative sources available', () => {
   const html = homePage([])
   assert.doesNotMatch(html, /href="\/download\/windows"/)
@@ -47,7 +64,7 @@ test('credits keep both package lists and their license information', () => {
   assert.match(html, /<td>&lt;package&gt;<\/td><td>2<\/td><td>BSD-2-Clause<\/td>/)
 })
 
-test('every local image, stylesheet, font and license is in the deployment directory', async () => {
+test('every local asset is in the deployment directory', async () => {
   const css = await readFile(new URL('assets/site.css', import.meta.url), 'utf8')
   const pages = [homePage([latest]), changelogPage([latest]), creditsPage(), css].join('\n')
   const paths = new Set([...pages.matchAll(/\/assets\/[a-z0-9-]+\.[a-z0-9]+/g)].map(m => m[0]))

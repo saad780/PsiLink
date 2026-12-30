@@ -60,7 +60,8 @@ function layout({ title, description, active, body }) {
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="/assets/mark.svg?v=2" type="image/svg+xml">
 <link rel="preload" href="/assets/sofia.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/site.css?v=5">
+<link rel="stylesheet" href="/assets/site.css?v=6">
+${active === 'home' ? '<script defer src="/assets/landscapes.js"></script>' : ''}
 </head>
 <body>
 <a href="#main" class="skip">Skip to content</a>
@@ -120,13 +121,29 @@ function downloadBlock(latest, userAgent) {
 </div>`
 }
 
-function landscapes() {
+const LANDSCAPES = ['Ashworld', 'Jungle', 'Ice', 'Space']
+
+function mapArt(initial) {
+  const images = LANDSCAPES.map((name, i) => {
+    const id = name.toLowerCase()
+    return `<img class="${id}" src="/assets/${id}.webp" alt="" fetchpriority="${i === initial ? 'high' : 'low'}">`
+  })
+  return `<div class="terrain">${images.join('')}</div>`
+}
+
+function landscapes(initial) {
   return `<fieldset class="landscapes">
     <legend class="sr-only">Choose a map backdrop</legend>
-    ${['Ashworld', 'Jungle', 'Ice', 'Space']
+    <button class="rotation" type="button" hidden>
+      <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
+        <path class="pause" d="M3 2h4v12H3zM9 2h4v12H9z"/>
+        <path class="play" d="M3 1v14l11-7z"/>
+      </svg>
+    </button>
+    ${LANDSCAPES
       .map((name, i) => {
         const id = name.toLowerCase()
-        return `<input class="sr-only" type="radio" name="landscape" aria-label="${name}" value="${id}" id="${id}"${i === 0 ? ' checked' : ''}>
+        return `<input class="sr-only" type="radio" name="landscape" autocomplete="off" aria-label="${name}" value="${id}" id="${id}"${i === initial ? ' checked' : ''}>
         <label for="${id}" title="${name}"><img width="64" height="40" src="/assets/${id}-thumb.webp" alt=""><span>${name}</span></label>`
       })
       .join('')}
@@ -158,6 +175,7 @@ function racePreview() {
 }
 
 export function homePage(builds, userAgent = '') {
+  const initial = Math.floor(Math.random() * LANDSCAPES.length)
   const steps = GETTING_STARTED.map(
     s => `<li><h3>${esc(s.title)}</h3><p>${esc(s.text)}</p></li>`,
   ).join('')
@@ -173,13 +191,14 @@ export function homePage(builds, userAgent = '') {
       'Play StarCraft: Remastered with friends on LAN or a private server. Download PsiLink for Windows or Linux with Wine, preview the race HUDs and learn how to host a match.',
     active: 'home',
     body: `<section class="hero">
+  ${mapArt(initial)}
   <div class="wrap">
     <div class="intro">
       <h1>StarCraft with<br>your friends.</h1>
       <p class="lead">PsiLink, formerly Unspire, is a free launcher for StarCraft: Remastered. Play on LAN or a private server. Keep the classic controls or select up to 48 units at once.</p>
       ${downloadBlock(builds[0], userAgent)}
     </div>
-    ${landscapes()}
+    ${landscapes(initial)}
   </div>
 </section>
 ${racePreview()}

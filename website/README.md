@@ -1,7 +1,9 @@
 # psilink.phaise.com
 
-The PsiLink website: home (download, features, getting started), changelog and credits. A Node server
-with no dependencies and no browser scripts. Builds, downloads and the changelog come from the
+The PsiLink website includes downloads, features, setup instructions, a changelog and credits.
+The dependency-free Node server picks a random map for each homepage load. A small homepage
+script rotates the maps every five seconds and starts paused for visitors who prefer reduced
+motion. The thumbnails also work without JavaScript. Builds, downloads and the changelog come from the
 fork's GitHub releases tagged `psilink-<version>-<commit>`, which the build pipeline publishes for
 every commit that changes the app (cached for five minutes). The credits page lists every package
 from the newest build's `third-party.json`; edit `content.mjs` for the features and credits text.
