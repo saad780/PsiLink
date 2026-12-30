@@ -1278,12 +1278,12 @@
       "useMapSettings": "Use map settings"
     },
     "gameTypeDescription": {
+      "alliedBases": "Top vs bottom forms two allied teams. Each player chooses a race and starts with their own base and four workers.",
       "freeForAll": "No alliances. Everyone for themselves.",
       "melee": "Standard rules. Pick alliances in-game, last force standing wins.",
       "oneOnOne": "A straight duel. Exactly two players.",
-      "sharedTeamMelee": "Teammates share one base. The team leader chooses its race.",
+      "sharedTeamMelee": "In Team Melee, teammates share one base and four workers of the team leader’s race.",
       "teamFreeForAll": "Shared-control teams, every team for itself.",
-      "topVsBottom": "Two fixed teams.",
       "useMapSettings": "The map's own units, triggers, and rules."
     },
     "launchingGameDialog": {
@@ -1920,6 +1920,8 @@
       "optionsHeader": "Options",
       "recentMapsHeader": "Recent maps",
       "selectMap": "Select map",
+      "separateBases": "Separate bases (2 teams)",
+      "sharedBase": "Shared base",
       "slotsHeader": "Slots",
       "slotsPreviewOneOnOne": "Head-to-head · 2 players",
       "slotsPreviewOpen_one": "{{count}} open slots on {{mapName}}",
@@ -1930,6 +1932,7 @@
       "slotsPreviewUms_one": "{{count}} slots · layout set by the map",
       "slotsPreviewUms_other": "{{count}} slots · layout set by the map",
       "slotsPreviewVs": "VS",
+      "startingBases": "Starting bases",
       "teamSplitHeader": "Team split",
       "teamSplitOption": "{{top}}v{{bottom}}",
       "title": "Create lobby",

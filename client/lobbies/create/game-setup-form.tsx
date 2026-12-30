@@ -11,7 +11,7 @@ import {
   gameTypeToLabel,
   isTeamType,
 } from '../../../common/games/game-type'
-import { adjustedGameSubType, MAX_OBSERVERS } from '../../../common/lobbies'
+import { adjustedGameSubType, hasControlledOpens, MAX_OBSERVERS } from '../../../common/lobbies'
 import { SbMapId } from '../../../common/maps'
 import { useForm, useFormCallbacks, Validator } from '../../forms/form-hook'
 import { MaterialIcon } from '../../icons/material/material-icon'
@@ -419,23 +419,25 @@ export function GameSetupForm({
   }
 
   const changeGameType = (newGameType: GameType) => {
-    if (isTeamType(newGameType) && selectedMapInfo) {
+    if (isTeamType(newGameType)) {
       const subType = getInputValue('gameSubType')
-      const {
-        mapData: { slots },
-      } = selectedMapInfo
+      const slots = selectedMapInfo?.mapData.slots
       // Sub-types only share meaning within a kind: a seat count for top vs bottom, a team count
       // for team melee/FFA. A sub-type carried across kinds (or in from a non-team type) has no
       // meaning to preserve, so it's treated as never set and takes the new type's default.
       const sameSubTypeKind =
         isTeamType(gameType) &&
         (gameType === GameType.TopVsBottom) === (newGameType === GameType.TopVsBottom)
-      const adjusted = adjustedGameSubType({
-        gameType: newGameType,
-        subType: sameSubTypeKind ? subType : 0,
-        prevSlots: slots,
-        slots,
-      })
+      const carried = sameSubTypeKind ? subType : 0
+      const adjusted =
+        slots === undefined
+          ? carried
+          : adjustedGameSubType({
+              gameType: newGameType,
+              subType: carried,
+              prevSlots: slots,
+              slots,
+            })
       if (adjusted !== subType) {
         setInputValue('gameSubType', adjusted)
       }
@@ -468,6 +470,33 @@ export function GameSetupForm({
                 />
               ))}
             </GameTypeRow>
+            {gameType === GameType.TeamMelee || gameType === GameType.TopVsBottom ? (
+              <>
+                <SectionHeader>
+                  {t('lobbies.createLobby.startingBases', 'Starting bases')}
+                </SectionHeader>
+                <GameTypeRow>
+                  <FilterChip
+                    label={t('lobbies.createLobby.sharedBase', 'Shared base')}
+                    selected={gameType === GameType.TeamMelee}
+                    disabled={disabled}
+                    onClick={() => changeGameType(GameType.TeamMelee)}
+                  />
+                  <FilterChip
+                    label={t('lobbies.createLobby.separateBases', 'Separate bases (2 teams)')}
+                    selected={gameType === GameType.TopVsBottom}
+                    disabled={disabled}
+                    onClick={() => {
+                      if (gameType === GameType.TopVsBottom) return
+                      // Native Top vs Bottom gives each ally their own base. Use its real
+                      // game type so seating, saved preferences and replays all agree.
+                      changeGameType(GameType.TopVsBottom)
+                      setInputValue('lockedAlliances', true)
+                    }}
+                  />
+                </GameTypeRow>
+              </>
+            ) : null}
             <GameTypeDescription>{gameTypeToDescription(gameType, t)}</GameTypeDescription>
           </Section>
 
@@ -494,7 +523,11 @@ export function GameSetupForm({
               <SlotsPreview
                 gameType={gameType}
                 gameSubType={getInputValue('gameSubType')}
-                slots={mapPlayerSlots(selectedMapInfo.mapData, gameType)}
+                slots={
+                  hasControlledOpens(gameType)
+                    ? 8
+                    : mapPlayerSlots(selectedMapInfo.mapData, gameType)
+                }
                 mapName={selectedMapInfo.name}
               />
             </Section>

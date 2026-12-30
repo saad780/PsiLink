@@ -62,11 +62,14 @@ export function gameTypeToDescription(gameType: GameType, t: TFunction): string 
     case GameType.OneVsOne:
       return t('game.gameTypeDescription.oneOnOne', 'A straight duel. Exactly two players.')
     case GameType.TopVsBottom:
-      return t('game.gameTypeDescription.topVsBottom', 'Two fixed teams.')
+      return t(
+        'game.gameTypeDescription.alliedBases',
+        'Top vs bottom forms two allied teams. Each player chooses a race and starts with their own base and four workers.',
+      )
     case GameType.TeamMelee:
       return t(
         'game.gameTypeDescription.sharedTeamMelee',
-        'Teammates share one base. The team leader chooses its race.',
+        'In Team Melee, teammates share one base and four workers of the team leader’s race.',
       )
     case GameType.TeamFreeForAll:
       return t(

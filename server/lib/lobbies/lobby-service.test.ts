@@ -3086,6 +3086,45 @@ describe('lobbies/lobby-service', () => {
   })
 
   describe('game config', () => {
+    test('switching to separate bases launches allied players with their own races', async () => {
+      const { id } = await lobbyService.createLobby({
+        name: 'Base choice',
+        map: BIG_GAME_HUNTERS.id,
+        gameType: GameType.TeamMelee,
+        gameSubType: 3,
+        race: 'z',
+        user: host.user,
+        client: host.client,
+      })
+      await lobbyService.updateSettings({
+        client: host.client,
+        lobbyId: id,
+        gameType: GameType.TopVsBottom,
+        gameSubType: 4,
+        lockedAlliances: true,
+      })
+      await lobbyService.joinLobby({ id, race: 'p', user: joiner.user, client: joiner.client })
+      await lobbyService.joinLobby({
+        id,
+        race: 't',
+        user: otherJoiner.user,
+        client: otherJoiner.client,
+      })
+      await runCountdown(host)
+      const { gameConfig, playerInfos } = loadGameRequests[0]
+      expect(gameConfig).toMatchObject({
+        gameType: GameType.TopVsBottom,
+        gameSubType: 4,
+        lockedAlliances: true,
+      })
+      expect(playerInfos.filter(p => p.type === 'human')).toMatchObject([
+        { teamId: 1, userId: HOST_USER.id, race: 'z' },
+        { teamId: 1, userId: OTHER_JOINER_USER.id, race: 't' },
+        { teamId: 2, userId: JOINER_USER.id, race: 'p' },
+      ])
+      expect(playerInfos.every(p => p.type === 'human' || p.type === 'open')).toBe(true)
+    })
+
     test('records visibility and an empty observers list for a listed lobby with no observers', async () => {
       const { id } = await createLobby(host, 'Listed lobby', 'listed')
       await joinLobby(joiner, id)
