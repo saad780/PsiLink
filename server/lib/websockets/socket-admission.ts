@@ -19,7 +19,8 @@ import {
 } from '../users/client-attestation'
 import { invalidProof, requestContext } from '../users/client-proof'
 import { MachineSupportRegistry } from '../users/machine-support-registry'
-import { RequestSessionLookup, SessionInfo } from './session-lookup'
+import { DesktopConnections } from './desktop-connections'
+import { isExclusiveDesktop, RequestSessionLookup, SessionInfo } from './session-lookup'
 
 export const ATTESTATION_TIMEOUT_MS = 60 * 1000
 
@@ -40,6 +41,7 @@ function appVersion(socket: NydusClient): string | undefined {
 
 type SocketAdmissionEvents = {
   admitted: [socket: NydusClient]
+  replaced: [socket: NydusClient]
 }
 
 /** Decides when a newly connected socket joins its user and client groups. */
@@ -53,6 +55,7 @@ export class SocketAdmission extends EventEmitter<SocketAdmissionEvents> {
     private attestation: ClientAttestation,
     private machineSupport: MachineSupportRegistry,
     private clock: Clock,
+    private desktopConnections: DesktopConnections,
   ) {
     super()
     this.nydus.on('connection', socket => this.handleConnection(socket))
@@ -72,8 +75,8 @@ export class SocketAdmission extends EventEmitter<SocketAdmissionEvents> {
         ? this.attestation.mode()
         : 'off'
     if (mode === 'off') {
-      this.nydus.subscribeClient<SiteConnectionEvent>(socket, path, { type: 'admitted' })
-      this.emit('admitted', socket)
+      this.nydus.subscribeClient(socket, path)
+      this.admit(socket)
       return
     }
 
@@ -117,8 +120,29 @@ export class SocketAdmission extends EventEmitter<SocketAdmissionEvents> {
   }
 
   private admit(socket: NydusClient) {
-    this.nydus.publish<SiteConnectionEvent>(siteConnectionPath(socket.id), { type: 'admitted' })
-    this.emit('admitted', socket)
+    const admit = () => {
+      this.nydus.publish<SiteConnectionEvent>(siteConnectionPath(socket.id), { type: 'admitted' })
+      this.emit('admitted', socket)
+    }
+    const session = this.sessionLookup.fromSocket(socket)
+    if (session && isExclusiveDesktop(session)) {
+      this.desktopConnections
+        .connect(socket, session, admit, previous => {
+          this.nydus.publish<SiteConnectionEvent>(siteConnectionPath(previous.id), {
+            type: 'sessionReplaced',
+          })
+          // Transport closure can be delayed until outgoing messages drain. Release client
+          // subscriptions and gameplay ownership before the replacement is admitted.
+          this.emit('replaced', previous)
+          previous.close()
+        })
+        .catch(err => {
+          log.error({ err }, 'error claiming desktop connection')
+          socket.close()
+        })
+    } else {
+      admit()
+    }
   }
 
   private refuse(socket: NydusClient, reason: SiteConnectionRefusal) {

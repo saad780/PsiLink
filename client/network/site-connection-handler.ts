@@ -8,7 +8,8 @@ import {
 import { dispatch } from '../dispatch-registry'
 import { jotaiStore } from '../jotai-store'
 import logger from '../logging/logger'
-import { showConnectionRefused } from './connection-refused-dialog'
+import { showConnectionRefused, showSessionReplaced } from './connection-refused-dialog'
+import { UNAUTHORIZED_EMITTER } from './fetch'
 import { nextSiteConnectionState, siteConnectionAtom, SiteConnectionStatus } from './network-atoms'
 import { SocketHandlerParams } from './socket-handler'
 
@@ -119,6 +120,13 @@ export default function siteConnectionHandler({ siteSocket, ipcRenderer }: Socke
           break
         case 'admitted':
           admit()
+          break
+        case 'sessionReplaced':
+          // Stop transport retries before ending only this window's local session.
+          siteSocket.disconnect()
+          setStatus('disconnected')
+          UNAUTHORIZED_EMITTER.emit('unauthorized', 'websocket')
+          showSessionReplaced()
           break
         case 'refused':
           logger.error(`site connection refused: ${event.reason}`)

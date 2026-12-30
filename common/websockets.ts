@@ -22,4 +22,5 @@ export type SiteConnectionRefusal = 'clientVerification' | 'clientUpdate'
 export type SiteConnectionEvent =
   | { type: 'challenge'; challenge: ClientChallenge }
   | { type: 'admitted' }
+  | { type: 'sessionReplaced' }
   | { type: 'refused'; reason: SiteConnectionRefusal }

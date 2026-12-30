@@ -81,6 +81,7 @@ abstract class SocketGroup<T> extends EventEmitter<SocketGroupEvents<T>> {
   }
 
   delete(socket: NydusClient) {
+    if (!this.sockets.has(socket)) return
     this.sockets = this.sockets.delete(socket)
     if (this.sockets.isEmpty()) {
       this.applyCleanups()
@@ -313,6 +314,7 @@ export class ClientSocketsManager extends EventEmitter<ClientSocketsManagerEvent
         client.add(socket)
       }
     })
+    admission?.on('replaced', socket => this.getCurrentClient(socket)?.delete(socket))
   }
 
   getCurrentClient(socket: NydusClient): ClientSocketsGroup | undefined {

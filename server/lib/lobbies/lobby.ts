@@ -21,6 +21,7 @@ import {
   SlotWithIndexes,
   takenSlotCount,
   Team,
+  teamMeleeController,
   teamTakenSlotCount,
 } from '../../../common/lobbies'
 import {
@@ -448,14 +449,12 @@ function addPlayerAndControlledSlots(
     if (player.type === SlotType.Computer) {
       return createComputer(player.race)
     } else {
-      // If the human player is joining empty controlled team, check if the currentSlot is `closed`,
-      // in which case create a `controlledClosed` type of slot in its place. This type of slot is
-      // used in team melee/ffa game types where a closed slot still have its race set, which
-      // affects race composition in the game, but no one can join that slot. Each slot keeps the
-      // race it had, since the race belongs to the slot rather than to whoever controls it.
+      // Brood War counts even vacant and closed seats when creating starting workers.
+      // Team melee has one race per base. Team FFA allows a race per slot.
+      const race = lobby.gameType === GameType.TeamMelee ? player.race : currentSlot.race
       return currentSlot.type === SlotType.Closed
-        ? createControlledClosed(currentSlot.race, player.id)
-        : createControlledOpen(currentSlot.race, player.id)
+        ? createControlledClosed(race, player.id)
+        : createControlledOpen(race, player.id)
     }
   })
   return produce(lobby, draft => {
@@ -472,11 +471,16 @@ export function addPlayer(lobby: Lobby, teamIndex: number, slotIndex: number, pl
   const team = lobby.teams[teamIndex]
   // The observer team never holds controlled slots, so someone arriving in an observer slot of a
   // team game must not trigger the controlled-slot fill an empty player team would get.
-  return hasControlledOpens(lobby.gameType) && !team.isObserver && isTeamEmpty(team)
-    ? addPlayerAndControlledSlots(lobby, teamIndex, slotIndex, player)
-    : produce(lobby, draft => {
-        draft.teams[teamIndex].slots[slotIndex] = player
-      })
+  if (hasControlledOpens(lobby.gameType) && !team.isObserver && isTeamEmpty(team)) {
+    return addPlayerAndControlledSlots(lobby, teamIndex, slotIndex, player)
+  }
+  return produce(lobby, draft => {
+    const race = team.slots[slotIndex].race
+    draft.teams[teamIndex].slots[slotIndex] =
+      lobby.gameType === GameType.TeamMelee && !team.isObserver && player.race !== race
+        ? { ...player, race }
+        : player
+  })
 }
 
 /** Updates the race of a particular player, returning the updated lobby. */
@@ -487,29 +491,23 @@ export function setRace(
   newRace: RaceChar,
 ): Lobby {
   const team = lobby.teams[teamIndex]
-  if (
-    hasControlledOpens(lobby.gameType) &&
-    team.slots.some(slot => slot.type === SlotType.Computer)
-  ) {
-    // BW doesn't support computer teams in team melee having different races. Change all races
-    // of a computer team at once.
-    // The exact limitation is with some but not all slots being random, we could allow multiple
-    // non-random races but the AI won't be able to take advantage of it anyway.
-    return produce(lobby, draft => {
-      for (const slot of draft.teams[teamIndex].slots) {
-        slot.race = newRace
-      }
-    })
-  } else {
-    return produce(lobby, draft => {
-      const slot = draft.teams[teamIndex].slots[slotIndex]
+  // Team melee shares a single base race. BW also requires computer teams in Team FFA
+  // to be either entirely random or entirely non-random.
+  const teamWide =
+    !team.isObserver &&
+    (lobby.gameType === GameType.TeamMelee ||
+      (lobby.gameType === GameType.TeamFreeForAll &&
+        team.slots.some(s => s.type === SlotType.Computer)))
+  return produce(lobby, draft => {
+    const slots = draft.teams[teamIndex].slots
+    for (const slot of teamWide ? slots : [slots[slotIndex]]) {
       slot.race = newRace
       if (slot.id === draft.host.id) {
         // The lobby's host is a copy of their slot, so it has to follow along with the change.
         draft.host.race = newRace
       }
-    })
-  }
+    }
+  })
 }
 
 /**
@@ -524,10 +522,10 @@ function removePlayerAndControlledSlots(lobby: Lobby, teamIndex: number, playerI
   if (team.slots.filter(slot => slot.type === SlotType.Human).length === 1 || isComputerTeam) {
     // The player that is leaving is alone in this team, so to remove them we replace the whole team
     // with either opened or closed slots. Same goes if we're removing a computer in team melee/ffa
-    // lobby. The slots keep their races for whoever fills the team next, except for a computer
-    // team's: those are the computers' race, not one anybody picked for the slots.
+    // lobby. Only Team FFA retains individually configured races for vacant human seats.
     const slots = team.slots.map(currentSlot => {
-      const race = isComputerTeam ? undefined : currentSlot.race
+      const race =
+        !isComputerTeam && lobby.gameType === GameType.TeamFreeForAll ? currentSlot.race : undefined
       return currentSlot.type === SlotType.ControlledClosed ? createClosed(race) : createOpen(race)
     })
     return produce(lobby, draft => {
@@ -646,10 +644,9 @@ export function removePlayer(
  * Returns what an occupant looks like once they are in `destSlot` of `destTeam`, having come from
  * `sourceTeam`: in UMS lobbies a slot's `playerId` and forced race come from the map, so they take
  * on the destination's, and crossing the observer team's boundary retypes them, since the observer
- * team holds `observer` slots and every other team holds `human` ones. In team melee/ffa every slot
- * of a player team has a race of its own, which decides the starting units it adds to its team, so
- * a person entering one takes on its race and leaves the team's races as they were. A computer
- * keeps its own race, since it only ever moves as a whole team of computers.
+ * team holds `observer` slots and every other team holds `human` ones. In Team Melee the first
+ * player sets the base race and subsequent arrivals take it on. Team FFA retains a race per
+ * seat. A computer moves as a whole team of computers and keeps its race.
  */
 function occupantInSlot(
   gameType: GameType,
@@ -665,7 +662,12 @@ function occupantInSlot(
       ? { ...moved, race: destSlot.race, hasForcedRace: true }
       : { ...moved, hasForcedRace: false }
   }
-  if (hasControlledOpens(gameType) && !destTeam.isObserver && holdsPerson(occupant)) {
+  if (
+    hasControlledOpens(gameType) &&
+    !destTeam.isObserver &&
+    holdsPerson(occupant) &&
+    (gameType !== GameType.TeamMelee || !isTeamEmpty(destTeam))
+  ) {
     moved = { ...moved, race: destSlot.race }
   }
   if (destTeam.isObserver) {
@@ -691,8 +693,7 @@ function occupantInSlot(
  *   so leaving a team can empty it or hand control of its slots to a remaining player, and entering
  *   an empty team fills the rest of it with slots the arriving player controls. The observer team
  *   never holds controlled slots, so a move into or out of it skips that handling on that side.
- *   Every slot of a player team keeps its race through all of this: the person moving takes on the
- *   destination slot's race, and the slot they leave keeps the race they had.
+ *   An occupied Team Melee team keeps its shared race. Team FFA keeps each seat's race.
  */
 export function movePlayerToSlot(
   lobby: Lobby,
@@ -1157,10 +1158,8 @@ function benchedFromOccupant(occupant: Occupant): BenchedUser {
 
 /**
  * Builds the `human` slot an occupant gets when they are seated in `destSlot`. A UMS map's slots
- * define their own race and player id, so those win over what the occupant brought with them. A
- * team melee/ffa slot's race decides the starting units it adds to its team, so the occupant takes
- * that on as well, unless `inNewLayout` says the slot belongs to a layout that was only just built:
- * nobody has picked a race for it yet, so the occupant keeps their own.
+ * define their own race and player id. Team FFA uses each seat's chosen race unless the layout
+ * is being built from scratch. Team Melee applies the shared race in `addPlayer`.
  */
 function humanSlotFor(
   occupant: Occupant,
@@ -1168,7 +1167,7 @@ function humanSlotFor(
   gameType: GameType,
   inNewLayout = false,
 ): Slot {
-  const takesSlotRace = hasControlledOpens(gameType) && !inNewLayout
+  const takesSlotRace = gameType === GameType.TeamFreeForAll && !inNewLayout
   const base = destSlot.hasForcedRace
     ? createHuman(occupant.userId, destSlot.race, true, destSlot.playerId)
     : createHuman(
@@ -1322,9 +1321,8 @@ export interface LobbySettings {
  * no one could change anything in.
  *
  * Members keep the slot ids they had, so clients can tell that someone moved rather than that one
- * member left and another arrived. In team melee/ffa, whoever is seated in a slot the lobby already
- * had takes on its race, the same as joining it would; a new layout's slots have no race anybody
- * picked, so the members poured into one keep their own.
+ * member left and another arrived. Team FFA retains the existing layout's seat races. In Team
+ * Melee the first player seated on a new team chooses the base race.
  */
 export function applySettingsChange(lobby: Lobby, next: LobbySettings): Lobby {
   // A non-UMS layout is fully described by the shapes of its teams plus whether the players in them
@@ -1337,6 +1335,20 @@ export function applySettingsChange(lobby: Lobby, next: LobbySettings): Lobby {
     : !isUms(next.gameType) &&
       hasControlledOpens(lobby.gameType) === hasControlledOpens(next.gameType) &&
       keepsSlotsPerTeam(lobby, next)
+  // Preserving the seats when switching from Team FFA must still collapse their mixed
+  // starting races to the controller's selection.
+  if (
+    keepsLayout &&
+    next.gameType === GameType.TeamMelee &&
+    lobby.gameType === GameType.TeamFreeForAll
+  ) {
+    lobby = { ...lobby, gameType: GameType.TeamMelee }
+    for (const [index, team] of lobby.teams.entries()) {
+      const controller = teamMeleeController(team)
+      const leader = team.slots.find(s => s.id === controller)
+      if (leader) lobby = setRace(lobby, index, 0, leader.race)
+    }
+  }
   if (keepsLayout && hasObservers(lobby) === next.allowObservers) {
     return {
       ...lobby,

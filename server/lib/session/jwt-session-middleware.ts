@@ -12,23 +12,10 @@ import { Clock } from '../time/clock'
 import { ClientAttestation } from '../users/client-attestation'
 import { CacheBehavior, UserService } from '../users/user-service'
 import { DeletedSessionRegistry } from './deleted-sessions'
+import { sessionKey, userSessionsKey } from './session-keys'
 
 const SESSION_TTL_SECONDS = Number(process.env.SB_SESSION_TTL)
 const JWT_SECRET = process.env.SB_JWT_SECRET!
-
-export function sessionKey(userId: SbUserId, sessionId: string) {
-  return `sessions:${userId}:${sessionId}`
-}
-
-/**
- * Key for the set of session IDs belonging to a user, used to look up their sessions without
- * scanning the whole keyspace. Its TTL is refreshed alongside any member session's activity, so
- * it always outlives its live members; sessionIds whose underlying keys have since expired may
- * linger in the set, so consumers must tolerate deleting keys that no longer exist.
- */
-export function userSessionsKey(userId: SbUserId) {
-  return `user-sessions:${userId}`
-}
 
 const jwtSign = promisify(jwt.sign) as any as (
   payload: unknown,

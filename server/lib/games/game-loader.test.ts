@@ -31,6 +31,7 @@ import {
   GameLoadPlayer,
   GameLoadRequest,
   LOBBY_VIOLATION_STAGER,
+  resolveTeamMeleeRaces,
 } from './game-loader'
 import { cancelGame, finalizeGameSetupCancellation, updateGameConfig } from './game-models'
 import { registerGame } from './registration'
@@ -2463,4 +2464,35 @@ describe('games/game-loader/GameLoader', () => {
       vi.useRealTimers()
     }
   })
+})
+
+test('random Team Melee bases use one reproducible race across all worker slots', () => {
+  const slots = [
+    SlotType.Human,
+    SlotType.ControlledOpen,
+    SlotType.ControlledClosed,
+    SlotType.Human,
+    SlotType.Computer,
+    SlotType.Computer,
+    SlotType.Computer,
+    SlotType.Computer,
+    SlotType.Observer,
+  ].map((type, i): PlayerInfo => ({
+    id: String(i),
+    type,
+    typeId: 6,
+    teamId: type === SlotType.Observer ? 0 : Math.floor(i / 4) + 1,
+    race: 'r',
+  }))
+  const result = resolveTeamMeleeRaces(slots, 101)
+  expect(result).toEqual(resolveTeamMeleeRaces(slots, 101))
+  for (const teamId of [1, 2]) {
+    const races = result.filter(s => s.teamId === teamId).map(s => s.race)
+    expect(new Set(races).size).toBe(1)
+    expect(['p', 'z', 't']).toContain(races[0])
+  }
+  expect(result[8]).toBe(slots[8])
+  expect(slots.every(s => s.race === 'r')).toBe(true)
+  const zerg = slots.map(s => ({ ...s, race: 'z' as const }))
+  expect(resolveTeamMeleeRaces(zerg, 101)).toEqual(zerg)
 })

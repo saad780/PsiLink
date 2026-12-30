@@ -3,7 +3,7 @@ import { SbUserId } from '../../../common/users/sb-user-id'
 import { Redis } from '../redis/redis'
 import { UserSocketsManager } from '../websockets/socket-groups'
 import { DeletedSessionRegistry } from './deleted-sessions'
-import { sessionKey, userSessionsKey } from './jwt-session-middleware'
+import { sessionKey, userSessionsKey } from './session-keys'
 
 /** Ends every session a user has, forcing them to log in again. */
 @singleton()

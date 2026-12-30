@@ -1,5 +1,6 @@
 import { Counter } from '@prometheus-io/client'
 import { Map as IMap, Set as ISet, Record } from 'immutable'
+import { hash } from 'node:crypto'
 import { container, singleton } from 'tsyringe'
 import { AsyncResult, Result } from 'typescript-result'
 import createDeferred, { Deferred } from '../../../common/async/deferred'
@@ -11,8 +12,10 @@ import { RecoverySource } from '../../../common/games/game-launch-config'
 import { GamePlayerRank, GameSetup, PlayerInfo } from '../../../common/games/game-launch-config'
 import { GameLoaderEvent } from '../../../common/games/game-loader-network'
 import { GameType } from '../../../common/games/game-type'
+import { SlotType } from '../../../common/lobbies/slot'
 import { MapInfo, SbMapId, toMapInfoJson } from '../../../common/maps'
 import { BwTurnRate, BwUserLatency } from '../../../common/network'
+import { ALL_ASSIGNED_RACE_CHARS } from '../../../common/races'
 import { urlPath } from '../../../common/urls'
 import { RestrictionKind } from '../../../common/users/restrictions'
 import { SbUser } from '../../../common/users/sb-user'
@@ -422,6 +425,20 @@ function gameUserPath(gameId: string, userId: SbUserId) {
   return urlPath`/gameLoader/${gameId}/${userId}`
 }
 
+/**
+ * Brood War rolls Random separately for each seat, even vacant seats. Give every seat of
+ * a random Team Melee base the same roll. The stored seed repeats that roll on recovery,
+ * while the lobby and game record retain the team's original selection.
+ */
+export function resolveTeamMeleeRaces(slots: PlayerInfo[], seed: number): PlayerInfo[] {
+  const rolls = hash('sha256', `teamMelee:${seed}`, 'buffer')
+  return slots.map(slot => {
+    if (slot.race !== 'r' || slot.type === SlotType.Observer) return slot
+    const roll = rolls.readUInt32LE(slot.teamId * 4)
+    return { ...slot, race: ALL_ASSIGNED_RACE_CHARS[roll % ALL_ASSIGNED_RACE_CHARS.length] }
+  })
+}
+
 /** Returns the `GameSetup` for a game without any user-specific data. */
 function getGeneralGameSetup({
   gameConfig,
@@ -445,6 +462,9 @@ function getGeneralGameSetup({
   userLatency: BwUserLatency | undefined
 }): Exclude<GameSetup, 'resultCode'> {
   if (gameConfig.gameSource === GameSource.Lobby) {
+    if (gameConfig.gameType === GameType.TeamMelee) {
+      playerInfos = resolveTeamMeleeRaces(playerInfos, seed)
+    }
     // NOTE(tec27): For launching lobbies this should now always be set (the optional bit is just
     // for DB-stored configs), but we fall back to the first human player just in case
     let lobbyHost: PlayerInfo | undefined

@@ -134,6 +134,7 @@ export class NydusConnector {
     clientId: string,
     clientType: 'web' | 'electron' = 'electron',
     developmentClient = false,
+    sessionId = nanoid(),
   ): InspectableNydusClient {
     const id = String(clientIdCounter++)
     const fakeRequest = {
@@ -143,7 +144,7 @@ export class NydusConnector {
       },
     } as any as IncomingMessage
     const fakeSession: SessionInfo = {
-      sessionId: nanoid(),
+      sessionId,
       userId: user.id,
       userName: user.name,
       clientId,
@@ -157,6 +158,7 @@ export class NydusConnector {
       {
         id,
         request: fakeRequest,
+        readyState: 'open',
         on() {
           return this
         },

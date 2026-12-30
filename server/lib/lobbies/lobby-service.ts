@@ -29,6 +29,7 @@ import {
   LobbyState,
   LobbyVisibility,
   MAX_BENCH,
+  teamMeleeController,
 } from '../../../common/lobbies'
 import { normalizeJoinCode } from '../../../common/lobbies/join-code'
 import {
@@ -89,6 +90,7 @@ import { IN_GAME_DISCONNECT_GRACE_MS } from '../users/activity-status-service'
 import { genShortRandomCode } from '../users/random-code'
 import { RestrictionService } from '../users/restriction-service'
 import { findUsersById } from '../users/user-model'
+import { isExclusiveDesktop } from '../websockets/session-lookup'
 import {
   ClientSocketsGroup,
   ClientSocketsManager,
@@ -908,8 +910,8 @@ export class LobbyService {
           // Every player slot was taken, and the search above fell through to the observer team.
           player = Slots.createObserver(client.userId, race)
         } else {
-          // Forced UMS races come from the map. In team melee/ffa, the slot already contributes
-          // its race's starting units to the team, so a joiner inherits it.
+          // Forced UMS races come from the map. Team FFA stores a choice per slot.
+          // In Team Melee the first player into an empty team chooses its race.
           player = isUms(lobby.gameType)
             ? Slots.createHuman(
                 client.userId,
@@ -919,7 +921,7 @@ export class LobbyService {
               )
             : Slots.createHuman(
                 client.userId,
-                hasControlledOpens(lobby.gameType) ? availableSlot.race : race,
+                lobby.gameType === GameType.TeamFreeForAll ? availableSlot.race : race,
               )
         }
         player = { ...player, region: joinRegion }
@@ -1119,7 +1121,14 @@ export class LobbyService {
    */
   private _maybeResumeClient(client: ClientSocketsGroup) {
     const pending = this.pendingDisconnects.get(client.userId)
-    if (!pending || pending.client.clientId !== client.clientId) {
+    if (!pending) return
+    if (pending.client.clientId !== client.clientId) {
+      // A desktop taking over the account can't resume the other computer's StarCraft
+      // process. Free its reservation immediately so the incoming client can play.
+      if (isExclusiveDesktop(client.session) && isExclusiveDesktop(pending.client.session)) {
+        const lobby = this.lobbies.get(pending.lobbyId)
+        if (lobby) this._removeClientFromLobby(lobby, pending.client)
+      }
       return
     }
 
@@ -1931,6 +1940,16 @@ export class LobbyService {
 
     if (slotToSetRace.type === 'computer') {
       this.ensureIsLobbyHost(lobby, player)
+    } else if (lobby.gameType === GameType.TeamMelee) {
+      if (
+        player.id !== teamMeleeController(lobby.teams[teamIndex!]) ||
+        slotToSetRace.id !== player.id
+      ) {
+        throw new LobbyServiceError(
+          LobbyServiceErrorCode.NotSlotController,
+          'only the team controller can choose the shared race',
+        )
+      }
     } else if (slotToSetRace.controlledBy) {
       if (slotToSetRace.controlledBy !== player.id) {
         throw new LobbyServiceError(

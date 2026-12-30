@@ -58,6 +58,19 @@ function open(title: string, content: React.ReactNode) {
   dispatch(action)
 }
 
+// This explanation must stay visible on the login screen after socket cleanup.
+export function showSessionReplaced() {
+  dispatch(
+    openSimpleDialog(
+      i18n.t('network.sessionReplaced.title', 'Signed in elsewhere'),
+      i18n.t(
+        'network.sessionReplaced.message',
+        'Your account connected to Unspire in another window or on another computer. Sign in again to play here.',
+      ),
+    ),
+  )
+}
+
 /** Explains why the server refused this client. */
 export function showConnectionRefused(refusal: SiteConnectionRefusal) {
   if (refusal === 'clientVerification') {

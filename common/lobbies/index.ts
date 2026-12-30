@@ -66,6 +66,14 @@ export interface Team {
   readonly hiddenSlots: ReadonlyArray<Slot>
 }
 
+// A full team has no vacant seats to record control on, so its first human leads.
+export function teamMeleeController(team: Team): string | undefined {
+  return (
+    team.slots.find(s => s.controlledBy)?.controlledBy ??
+    team.slots.find(s => s.type === SlotType.Human)?.id
+  )
+}
+
 export interface Lobby {
   readonly id: SbLobbyId
   readonly name: string

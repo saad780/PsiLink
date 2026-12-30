@@ -64,7 +64,10 @@ export function gameTypeToDescription(gameType: GameType, t: TFunction): string 
     case GameType.TopVsBottom:
       return t('game.gameTypeDescription.topVsBottom', 'Two fixed teams.')
     case GameType.TeamMelee:
-      return t('game.gameTypeDescription.teamMelee', 'Teammates share control of a single base.')
+      return t(
+        'game.gameTypeDescription.sharedTeamMelee',
+        'Teammates share one base. The team leader chooses its race.',
+      )
     case GameType.TeamFreeForAll:
       return t(
         'game.gameTypeDescription.teamFreeForAll',

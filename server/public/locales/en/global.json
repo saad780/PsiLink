@@ -1281,8 +1281,8 @@
       "freeForAll": "No alliances. Everyone for themselves.",
       "melee": "Standard rules. Pick alliances in-game, last force standing wins.",
       "oneOnOne": "A straight duel. Exactly two players.",
+      "sharedTeamMelee": "Teammates share one base. The team leader chooses its race.",
       "teamFreeForAll": "Shared-control teams, every team for itself.",
-      "teamMelee": "Teammates share control of a single base.",
       "topVsBottom": "Two fixed teams.",
       "useMapSettings": "The map's own units, triggers, and rules."
     },
@@ -2706,7 +2706,11 @@
     "connectionStatus": {
       "connecting": "Connecting to Unspire…"
     },
-    "notConnectedText": "Not connected"
+    "notConnectedText": "Not connected",
+    "sessionReplaced": {
+      "message": "Your account connected to Unspire in another window or on another computer. Sign in again to play here.",
+      "title": "Signed in elsewhere"
+    }
   },
   "news": {
     "adminActions": "Admin actions",

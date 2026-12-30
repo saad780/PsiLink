@@ -853,14 +853,14 @@ describe('lobbies/lobby-service', () => {
     })
 
     /**
-     * Creates a 4v4 team melee lobby. `host` is seated as a player in team 1's first slot and
+     * Creates a 4v4 shared-control lobby. `host` is seated as a player in team 1's first slot and
      * controls the rest of team 1's slots.
      */
-    async function createTeamMeleeLobby() {
+    async function createTeamLobby(gameType = GameType.TeamMelee) {
       return await lobbyService.createLobby({
         name: 'Team lobby',
         map: BIG_GAME_HUNTERS.id,
-        gameType: GameType.TeamMelee,
+        gameType,
         gameSubType: 2,
         visibility: 'listed',
         user: host.user,
@@ -868,8 +868,8 @@ describe('lobbies/lobby-service', () => {
       })
     }
 
-    test('a team melee joiner takes on the race of the slot they join', async () => {
-      const { id } = await createTeamMeleeLobby()
+    test('a Team FFA joiner takes on the race of the slot they join', async () => {
+      const { id } = await createTeamLobby(GameType.TeamFreeForAll)
       // Team 2 is empty and so has the most room, which puts the first joiner there on their own
       await joinLobby(joiner, id)
       const hostTeam = lobbyService.lobbies.get(id)!.teams[0]
@@ -890,8 +890,8 @@ describe('lobbies/lobby-service', () => {
       expect(lobby.teams[0].slots[2]).toMatchObject({ type: 'controlledOpen', race: 'p' })
     })
 
-    test('a team melee joiner takes on the races an emptied team kept', async () => {
-      const { id } = await createTeamMeleeLobby()
+    test('a Team FFA joiner takes on the races an emptied team kept', async () => {
+      const { id } = await createTeamLobby(GameType.TeamFreeForAll)
       await joinLobby(joiner, id)
       const joinerTeam = lobbyService.lobbies.get(id)!.teams[1]
       lobbyService.setRace({ client: joiner.client, slotId: joinerTeam.slots[0].id, race: 'p' })
@@ -905,6 +905,27 @@ describe('lobbies/lobby-service', () => {
       const lobby = lobbyService.lobbies.get(id)!
       expect(lobby.teams[1].slots[0]).toMatchObject({ userId: OTHER_JOINER_USER.id, race: 'p' })
       expect(lobby.teams[1].slots[1]).toMatchObject({ type: 'controlledOpen', race: 't' })
+    })
+
+    test('each Team Melee controller sets one shared race, including closed seats', async () => {
+      const { id } = await createTeamLobby()
+      await lobbyService.joinLobby({ id, race: 't', user: joiner.user, client: joiner.client })
+      const slots = lobbyService.lobbies.get(id)!.teams[0].slots
+      lobbyService.closeSlot({ client: host.client, slotId: slots[3].id })
+      lobbyService.setRace({ client: host.client, slotId: slots[0].id, race: 'z' })
+      await lobbyService.joinLobby({
+        id,
+        race: 'p',
+        user: otherJoiner.user,
+        client: otherJoiner.client,
+      })
+      const lobby = lobbyService.lobbies.get(id)!
+      const teammate = findSlotByUserId(lobby, OTHER_JOINER_USER.id)[2]!
+      expect(() =>
+        lobbyService.setRace({ client: otherJoiner.client, slotId: teammate.id, race: 'p' }),
+      ).toThrow()
+      expect(lobby.teams[0].slots.map(s => s.race)).toEqual(['z', 'z', 'z', 'z'])
+      expect(lobby.teams[1].slots.map(s => s.race)).toEqual(['t', 't', 't', 't'])
     })
 
     test("a joiner's initial lobby includes changes made while it was being prepared", async () => {
@@ -3677,6 +3698,21 @@ describe('lobbies/lobby-service', () => {
 
       expect(lobbyService.lobbyClients.get(reconnected.client)).toBe(id)
       expect(findSlotByUserId(lobbyService.lobbies.get(id)!, JOINER_USER.id)[2]).toBeDefined()
+    })
+
+    test('a different private desktop can play without waiting out the old seat reservation', async () => {
+      const id = await createLobbyInGame()
+      joiner.socket.disconnect()
+      vi.stubEnv('RALLYROOM_PRIVATE', 'true')
+      try {
+        const replacement = connectSecondClient(JOINER_USER)
+        expect(lobbyService.lobbyClients.has(replacement.client)).toBe(false)
+        expect(lobbyService.lobbyClients.has(joiner.client)).toBe(false)
+        expect(findSlotByUserId(lobbyService.lobbies.get(id)!, JOINER_USER.id)[2]).toBeUndefined()
+        expect(activityRegistry.getClientForUser(JOINER_USER.id)).toBeUndefined()
+      } finally {
+        vi.unstubAllEnvs()
+      }
     })
 
     test('a reconnect under a different client id leaves the held seat alone', async () => {

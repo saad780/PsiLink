@@ -14,6 +14,14 @@ export interface SessionInfo {
   developmentClient?: boolean
 }
 
+export function isExclusiveDesktop(session: SessionInfo): boolean {
+  return (
+    process.env.RALLYROOM_PRIVATE === 'true' &&
+    session.clientType === 'electron' &&
+    !session.developmentClient
+  )
+}
+
 @singleton()
 export class RequestSessionLookup extends WeakMap<IncomingMessage, SessionInfo> {
   fromSocket(socket: NydusClient): SessionInfo | undefined {

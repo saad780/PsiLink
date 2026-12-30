@@ -1,3 +1,4 @@
+import { setImmediate } from 'node:timers/promises'
 import { NydusServer } from 'nydus'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { ClientChallenge } from '../../../common/users/client-proof'
@@ -7,10 +8,12 @@ import { UserErrorCode } from '../../../common/users/user-network'
 import { SiteConnectionEvent, siteConnectionPath } from '../../../common/websockets'
 import log from '../logging/logger'
 import { SessionReleaseCatalog, SessionReleaseKey } from '../netcode-v2/session-release-catalog'
+import { Redis } from '../redis/redis'
 import { FakeClock, StopCriteria } from '../time/testing/fake-clock'
 import { ClientAttestation } from '../users/client-attestation'
 import { MachineSupportRegistry } from '../users/machine-support-registry'
 import { TestClientKey, testReportBody } from '../users/testing/client-proofs'
+import { DesktopConnections } from './desktop-connections'
 import { RequestSessionLookup } from './session-lookup'
 import { SocketAdmission } from './socket-admission'
 import { ClientSocketsManager, UserSocketsManager } from './socket-groups'
@@ -25,6 +28,7 @@ const verificationFailure = expect.objectContaining({
 })
 const key = new TestClientKey()
 
+const claim = vi.fn(async () => 1)
 let keys: SessionReleaseKey[]
 let nydus: NydusServer
 let sessionLookup: RequestSessionLookup
@@ -35,8 +39,8 @@ let machineSupport: MachineSupportRegistry
 let clientSockets: ClientSocketsManager
 let userSockets: UserSocketsManager
 
-function connect(clientId = 'client') {
-  const client = connector.connectClient(user, clientId)
+function connect(clientId = 'client', sessionId?: string) {
+  const client = connector.connectClient(user, clientId, 'electron', false, sessionId)
   vi.spyOn(client, 'close').mockImplementation(() => {
     client.emit('close', 'SERVER_CLOSE')
   })
@@ -92,6 +96,8 @@ function isAdmitted() {
 beforeEach(() => {
   vi.stubEnv('SB_JWT_SECRET', 'socket-admission-test-secret')
   vi.stubEnv('SB_REQUIRE_CLIENT_ATTESTATION', undefined)
+  vi.stubEnv('RALLYROOM_PRIVATE', undefined)
+  claim.mockReset()
   keys = [key.releaseKey]
   nydus = createFakeNydusServer()
   sessionLookup = new RequestSessionLookup()
@@ -105,6 +111,7 @@ beforeEach(() => {
     new ClientAttestation({ getClientKeys: () => keys } as unknown as SessionReleaseCatalog),
     machineSupport,
     clock,
+    new DesktopConnections({ client: { eval: claim } } as unknown as Redis),
   )
   clientSockets = new ClientSocketsManager(nydus, sessionLookup, admission)
   userSockets = new UserSocketsManager(nydus, sessionLookup, async () => {}, admission)
@@ -121,6 +128,123 @@ function loggedOutcomes() {
     .mock.calls.filter(([, msg]) => msg === 'app socket not verified')
     .map(([fields]) => (fields as { outcome: string }).outcome)
 }
+
+describe('private desktop connections', () => {
+  beforeEach(() => {
+    vi.stubEnv('RALLYROOM_PRIVATE', 'true')
+    keys = []
+  })
+
+  test('serializes concurrent sign-ins and replaces only the previous desktop', async () => {
+    const browser = connector.connectClient(user, 'browser', 'web')
+    const dev = connector.connectClient(user, 'dev', 'electron', true)
+    const other = connector.connectClient({ ...user, id: makeSbUserId(2) }, 'other')
+    const first = connect('a')
+    const second = connect('b')
+    const last = connect('c')
+    await setImmediate()
+    expect(claim).toHaveBeenCalledTimes(4)
+    expect(claim).toHaveBeenLastCalledWith(expect.any(String), {
+      keys: [
+        `sessions:1:${sessionIdOf(last)}`,
+        `sessions:1:${sessionIdOf(second)}`,
+        'user-sessions:1',
+      ],
+      arguments: [sessionIdOf(second)],
+    })
+    for (const old of [first, second]) {
+      expect(connectionEvents(old)).toEqual([{ type: 'admitted' }, { type: 'sessionReplaced' }])
+      expect(old.close).toHaveBeenCalledOnce()
+    }
+    expect(clientSockets.getById(user.id, 'a')).toBeUndefined()
+    expect(clientSockets.getById(user.id, 'b')).toBeUndefined()
+    for (const current of [browser, dev, other, last]) {
+      expect(connectionEvents(current)).toEqual([{ type: 'admitted' }])
+      expect(clientSockets.getCurrentClient(current)).toBeDefined()
+    }
+  })
+
+  test('another window using the same login replaces the old socket without deleting that login', async () => {
+    const first = connect('a')
+    await setImmediate()
+    const sessionId = sessionIdOf(first)
+    const next = connect('b', sessionId)
+    await setImmediate()
+    expect(claim).toHaveBeenLastCalledWith(expect.any(String), {
+      keys: [`sessions:1:${sessionId}`, `sessions:1:${sessionId}`, 'user-sessions:1'],
+      arguments: [sessionId],
+    })
+    expect(connectionEvents(first).at(-1)).toEqual({ type: 'sessionReplaced' })
+    expect(connectionEvents(next)).toEqual([{ type: 'admitted' }])
+  })
+
+  test('a slow socket close cannot hold gameplay activity or delete its replacement', async () => {
+    const old = connect()
+    await setImmediate()
+    const close = vi.fn()
+    clientSockets.getCurrentClient(old)!.on('close', close)
+    vi.mocked(old.close).mockImplementation(() => {})
+    const next = connect()
+    await setImmediate()
+    expect(close).toHaveBeenCalledOnce()
+    const group = clientSockets.getCurrentClient(next)!
+    expect(group.session.sessionId).toBe(sessionIdOf(next))
+    old.disconnect()
+    expect(close).toHaveBeenCalledOnce()
+    expect(clientSockets.getCurrentClient(next)).toBe(group)
+  })
+
+  test('reconnecting the same client keeps its subscriptions and login', async () => {
+    const old = connect()
+    await setImmediate()
+    const group = clientSockets.getById(user.id, 'client')!
+    const close = vi.fn()
+    group.on('close', close)
+    const next = connect('client', sessionIdOf(old))
+    await setImmediate()
+    expect(connectionEvents(old)).toEqual([{ type: 'admitted' }])
+    expect(old.close).toHaveBeenCalledOnce()
+    expect(toldAdmittedFirst(next)).toBe(true)
+    expect(close).not.toHaveBeenCalled()
+    expect(clientSockets.getCurrentClient(next)).toBe(group)
+    expect(group.sockets.toArray()).toEqual([next])
+  })
+
+  test('a revoked session or a failed claim cannot displace the active desktop', async () => {
+    const current = connect()
+    await setImmediate()
+    claim.mockResolvedValueOnce(0).mockRejectedValueOnce(new Error('Redis unavailable'))
+    const stale = connect('stale')
+    const failed = connect('failed')
+    await setImmediate()
+    expect(connectionEvents(stale)).toEqual([{ type: 'sessionReplaced' }])
+    expect(stale.close).toHaveBeenCalledOnce()
+    expect(failed.close).toHaveBeenCalledOnce()
+    expect(isAdmitted()).toBe(true)
+    expect(current.close).not.toHaveBeenCalled()
+    connect('another')
+    await setImmediate()
+    expect(current.close).toHaveBeenCalledOnce()
+  })
+
+  test('requires successful verification before replacing a desktop', async () => {
+    keys = [key.releaseKey]
+    vi.stubEnv('SB_REQUIRE_CLIENT_ATTESTATION', 'true')
+    const current = connect()
+    answer(current)
+    await setImmediate()
+    const failed = connect('failed')
+    expect(() => answer(failed, false)).toThrow()
+    const valid = connect('valid')
+    await setImmediate()
+    expect(current.close).not.toHaveBeenCalled()
+    expect(claim).toHaveBeenCalledOnce()
+    answer(valid)
+    await setImmediate()
+    expect(current.close).toHaveBeenCalledOnce()
+    expect(toldAdmittedFirst(valid)).toBe(true)
+  })
+})
 
 test('without client keys, app sockets are admitted without a challenge', () => {
   keys = []

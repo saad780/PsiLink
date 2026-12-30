@@ -3,7 +3,7 @@ import { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import styled, { css } from 'styled-components'
 import { assertUnreachable } from '../../../common/assert-unreachable'
-import { isTeamType } from '../../../common/games/game-type'
+import { GameType, isTeamType } from '../../../common/games/game-type'
 import {
   canAddObservers,
   canRemoveObservers,
@@ -11,6 +11,7 @@ import {
   hasOpposingSides,
   isUms,
   Team,
+  teamMeleeController,
 } from '../../../common/lobbies'
 import { LobbyMissingMapStatus } from '../../../common/lobbies/lobby-network'
 import { Slot, SlotType } from '../../../common/lobbies/slot'
@@ -439,6 +440,8 @@ interface SlotRowProps {
   viewerId: SbUserId
   /** The id of the slot the viewer occupies, if they're seated at all. */
   viewerSlotId: string | undefined
+  teamMelee: boolean
+  canChooseTeamRace: boolean
   /** The id of the slot the lobby's host occupies, which earns that row its crown. */
   hostSlotId: string
   isHost: boolean
@@ -640,6 +643,8 @@ function SlotRow({
   isObserverTeam,
   viewerId,
   viewerSlotId,
+  teamMelee,
+  canChooseTeamRace,
   hostSlotId,
   isHost,
   lifecycle,
@@ -681,7 +686,7 @@ function SlotRow({
             <OpenSlotLabel>{t('lobbies.slots.open', 'Open')}</OpenSlotLabel>
             <MoveToSlotLabel>{t('lobbies.room.drag.move', 'Move here')}</MoveToSlotLabel>
           </SitButton>
-          {slot.type === SlotType.ControlledOpen ? (
+          {!teamMelee && slot.type === SlotType.ControlledOpen ? (
             <RowTrailing data-slot-controls>
               <RaceControl
                 race={slot.race}
@@ -703,7 +708,7 @@ function SlotRow({
         <EmptyRow data-testid='lobby-slot'>
           <MaterialIcon icon='block' size={20} />
           <RowName>{t('lobbies.slots.name', 'Closed')}</RowName>
-          {slot.type === SlotType.ControlledClosed ? (
+          {!teamMelee && slot.type === SlotType.ControlledClosed ? (
             <RowTrailing data-slot-controls>
               <RaceControl
                 race={slot.race}
@@ -740,7 +745,12 @@ function SlotRow({
     case SlotType.Human:
     case SlotType.Observer: {
       const isViewer = slot.userId === viewerId
-      const canPickRace = !isObserverTeam && isViewer && isGathering && !slot.hasForcedRace
+      const canPickRace =
+        !isObserverTeam &&
+        isViewer &&
+        isGathering &&
+        !slot.hasForcedRace &&
+        (!teamMelee || canChooseTeamRace)
       let statusMark: ReactNode
       if (slot.id === hostSlotId) {
         statusMark = <HostCrown tabIndex={-1} />
@@ -881,7 +891,7 @@ export function RoomRail({
   const lifecycle = useLobbyLifecycle()
 
   const isHost = lobby.host.userId === viewerId
-  const [, , viewerSlot] = findSlotByUserId(lobby, viewerId)
+  const [viewerTeam, , viewerSlot] = findSlotByUserId(lobby, viewerId)
   const inGameUsers = new Set(runState?.inGameUsers ?? [])
 
   const eligible = getReadyEligibleUsers(lobby)
@@ -919,6 +929,9 @@ export function RoomRail({
   const slotRowProps = {
     viewerId,
     viewerSlotId: viewerSlot?.id,
+    teamMelee: lobby.gameType === GameType.TeamMelee,
+    canChooseTeamRace:
+      viewerTeam !== undefined && teamMeleeController(lobby.teams[viewerTeam]) === viewerSlot?.id,
     hostSlotId: lobby.host.id,
     isHost,
     lifecycle,

@@ -687,6 +687,7 @@ const TEAM_MELEE_2 = createLobby({
   hostRace: 'r',
   allowObservers: false,
 })
+const TEAM_FFA_2: Lobby = { ...TEAM_MELEE_2, gameType: GameType.TeamFreeForAll }
 const TEAM_MELEE_3 = createLobby({
   name: '3v3v2 Team Melee',
   map: BigGameHunters,
@@ -804,8 +805,7 @@ describe('Lobbies - Team melee', () => {
     expect(humanSlotCount(l)).toBe(2)
     expect(hasOpposingSides(l)).toBe(true)
     expect(l.teams[1].slots[0]).toEqual(babo)
-    // The slots around them keep the race they had rather than taking on the player's
-    evaluateControlledSlot(l.teams[1].slots[1], 'controlledOpen', 'r', babo.id)
+    evaluateControlledSlot(l.teams[1].slots[1], 'controlledOpen', 'z', babo.id)
   })
 
   test('should allow players to join slots that were previously controlled opens', () => {
@@ -814,7 +814,7 @@ describe('Lobbies - Team melee', () => {
     const l = addPlayer(TEAM_MELEE_4, 0, 1, babo)
     expect(humanSlotCount(l)).toBe(2)
     expect(hasOpposingSides(l)).toBe(false)
-    expect(l.teams[0].slots[1]).toEqual(babo)
+    expect(l.teams[0].slots[1]).toEqual({ ...babo, race: 'r' })
   })
 
   test('should fill team slots with computers when a computer is added to an empty team', () => {
@@ -873,7 +873,7 @@ describe('Lobbies - Team melee', () => {
   test('should remove the controlled open slots when the last player on a team leaves', () => {
     const babo = createHuman(makeSbUserId(1), 'z')
     let l = addPlayer(TEAM_MELEE_4, 1, 0, babo)
-    evaluateControlledSlot(l.teams[1].slots[1], 'controlledOpen', 'r', babo.id)
+    evaluateControlledSlot(l.teams[1].slots[1], 'controlledOpen', 'z', babo.id)
     l = removePlayer(l, 1, 0, babo)!
 
     expect(humanSlotCount(l)).toBe(1)
@@ -909,8 +909,8 @@ describe('Lobbies - Team melee', () => {
 
     expect(humanSlotCount(l)).toBe(1)
     expect(hasOpposingSides(l)).toBe(false)
-    expect(l.host).toEqual(babo)
-    expect(l.teams[0].slots[1]).toEqual(babo)
+    expect(l.host).toEqual({ ...babo, race: 'r' })
+    expect(l.teams[0].slots[1]).toEqual(l.host)
     const controlledOpen = l.teams[0].slots[0]
     evaluateControlledSlot(controlledOpen, 'controlledOpen', 'r', babo.id)
     // Ensure the player in the leaving player's slot got a new ID
@@ -936,8 +936,56 @@ describe('Lobbies - Team melee', () => {
     evaluateControlledSlot(moved.teams[1].slots[3], 'controlledOpen', 'r', controller.id)
   })
 
+  test.each([TEAM_MELEE_2, TEAM_MELEE_3, TEAM_MELEE_4])(
+    'shares the starting race across all seats in $name',
+    initial => {
+      let lobby = setRace(initial, 0, 0, 'z')
+      lobby = closeSlot(lobby, 0, 1)
+      lobby = addPlayer(lobby, 1, 0, humanAt(1, 't', 1000))
+      const infos = getPlayerInfos(lobby)
+      expect(infos.filter(p => p.teamId === 1).map(p => p.race)).toEqual(
+        initial.teams[0].slots.map(() => 'z'),
+      )
+      expect(infos.filter(p => p.teamId === 2).map(p => p.race)).toEqual(
+        initial.teams[1].slots.map(() => 't'),
+      )
+      expect(lobby.host.race).toBe('z')
+      expect(teamRaces(setRace(lobby, 0, 0, 'p'), 0)).toEqual(initial.teams[0].slots.map(() => 'p'))
+    },
+  )
+
+  test('a lone Zerg against two random computer teams supplies only Zerg worker slots', () => {
+    let lobby = addPlayer(TEAM_MELEE_3, 1, 0, createComputer('r'))
+    lobby = addPlayer(lobby, 2, 0, createComputer('r'))
+    lobby = closeSlot(lobby, 0, 2)
+    lobby = setRace(lobby, 0, 0, 'z')
+    expect(getPlayerInfos(lobby).map(p => p.race)).toEqual(['z', 'z', 'z', 'r', 'r', 'r', 'r', 'r'])
+  })
+
+  test('shares the team race through a move, controller departure and bench promotion', () => {
+    let lobby = setRace(TEAM_MELEE_2, 0, 0, 'z')
+    lobby = addPlayer(lobby, 0, 1, humanAt(1, 'p', 1000))
+    lobby = movePlayerToSlot(lobby, 0, 1, 1, 2)
+    expect(teamRaces(lobby, 1)).toEqual(['z', 'z', 'z', 'z'])
+    lobby = setRace(lobby, 1, 2, 't')
+    lobby = addToBench(lobby, { userId: makeSbUserId(2), race: 'p', joinedAt: 2000 })
+    lobby = seatBenchedUser(lobby, makeSbUserId(2), 1, 0)
+    lobby = removePlayer(lobby, 1, 2, lobby.teams[1].slots[2])!
+    expect(teamRaces(lobby, 1)).toEqual(['t', 't', 't', 't'])
+    expect(teamRaces(lobby, 0)).toEqual(['z', 'z', 'z', 'z'])
+  })
+
+  test('switching from Team FFA with mixed seats takes the controller race', () => {
+    const lobby = withTeamRaces(TEAM_FFA_2, 0, ['z', 'p', 't', 'r'])
+    const updated = applySettingsChange(lobby, settingsFor(lobby, { gameType: GameType.TeamMelee }))
+    expect(teamRaces(updated, 0)).toEqual(['z', 'z', 'z', 'z'])
+    expect(updated.host.race).toBe('z')
+  })
+})
+
+describe('Lobbies - Team FFA slot races', () => {
   test('should support moving players between slots in the same team', () => {
-    let l = withTeamRaces(TEAM_MELEE_2, 0, ['z', 'p', 't', 'r'])
+    let l = withTeamRaces(TEAM_FFA_2, 0, ['z', 'p', 't', 'r'])
     l = addPlayer(l, 0, 1, humanAt(1, 'p', 1000))
     l = movePlayerToSlot(l, 0, 1, 0, 2)
 
@@ -952,7 +1000,7 @@ describe('Lobbies - Team melee', () => {
   })
 
   test('should keep every slot race when a player moves to a team that has players', () => {
-    let l = withTeamRaces(TEAM_MELEE_2, 0, ['z', 'p', 't', 'r'])
+    let l = withTeamRaces(TEAM_FFA_2, 0, ['z', 'p', 't', 'r'])
     l = addPlayer(l, 0, 1, humanAt(1, 'p', 1000))
     l = addPlayer(l, 1, 0, humanAt(2, 'r', 2000))
     l = withTeamRaces(l, 1, ['t', 'z', 'p', 'p'])
@@ -967,7 +1015,7 @@ describe('Lobbies - Team melee', () => {
   })
 
   test('should keep the slot races of a team its last player moves away from', () => {
-    let l = addPlayer(TEAM_MELEE_2, 1, 0, humanAt(1, 'r', 1000))
+    let l = addPlayer(TEAM_FFA_2, 1, 0, humanAt(1, 'r', 1000))
     l = withTeamRaces(l, 1, ['t', 'z', 'p', 'z'])
     l = closeSlot(l, 1, 3)
 
@@ -978,7 +1026,7 @@ describe('Lobbies - Team melee', () => {
   })
 
   test('should seat a player moving into an empty team in the races it kept', () => {
-    let l = addPlayer(TEAM_MELEE_2, 1, 0, humanAt(1, 'r', 1000))
+    let l = addPlayer(TEAM_FFA_2, 1, 0, humanAt(1, 'r', 1000))
     l = withTeamRaces(l, 1, ['t', 'z', 'p', 'z'])
     l = closeSlot(l, 1, 3)
     l = movePlayerToSlot(l, 1, 0, 0, 1)
@@ -993,7 +1041,7 @@ describe('Lobbies - Team melee', () => {
   })
 
   test('should keep the slot races of a team its last player leaves', () => {
-    let l = addPlayer(TEAM_MELEE_2, 1, 0, humanAt(1, 'r', 1000))
+    let l = addPlayer(TEAM_FFA_2, 1, 0, humanAt(1, 'r', 1000))
     l = withTeamRaces(l, 1, ['t', 'z', 'p', 'z'])
 
     l = removePlayer(l, 1, 0, l.teams[1].slots[0])!
@@ -1003,7 +1051,7 @@ describe('Lobbies - Team melee', () => {
   })
 
   test('should keep the slot races of an empty team through closing and opening its slots', () => {
-    let l = addPlayer(TEAM_MELEE_2, 1, 0, humanAt(1, 'r', 1000))
+    let l = addPlayer(TEAM_FFA_2, 1, 0, humanAt(1, 'r', 1000))
     l = withTeamRaces(l, 1, ['t', 'z', 'p', 'z'])
     l = removePlayer(l, 1, 0, l.teams[1].slots[0])!
 
@@ -1016,7 +1064,7 @@ describe('Lobbies - Team melee', () => {
   })
 
   test('should keep every slot race when swapping players in the same team', () => {
-    let l = withTeamRaces(TEAM_MELEE_2, 0, ['z', 'p', 't', 'r'])
+    let l = withTeamRaces(TEAM_FFA_2, 0, ['z', 'p', 't', 'r'])
     l = addPlayer(l, 0, 1, humanAt(1, 'p', 1000))
 
     l = swapSlots(l, 0, 0, 0, 1)
@@ -1027,7 +1075,7 @@ describe('Lobbies - Team melee', () => {
   })
 
   test('should keep every slot race when swapping players across teams', () => {
-    let l = withTeamRaces(TEAM_MELEE_2, 0, ['z', 'p', 't', 'r'])
+    let l = withTeamRaces(TEAM_FFA_2, 0, ['z', 'p', 't', 'r'])
     l = addPlayer(l, 1, 0, humanAt(1, 'r', 1000))
     l = withTeamRaces(l, 1, ['t', 'z', 'p', 'p'])
 
@@ -1040,7 +1088,7 @@ describe('Lobbies - Team melee', () => {
   })
 
   test('should seat a benched player in a team with players in the race of their slot', () => {
-    let l = withTeamRaces(TEAM_MELEE_2, 0, ['z', 'p', 't', 'r'])
+    let l = withTeamRaces(TEAM_FFA_2, 0, ['z', 'p', 't', 'r'])
     l = addToBench(l, { userId: makeSbUserId(1), race: 'z', joinedAt: 1000 })
 
     l = seatBenchedUser(l, makeSbUserId(1), 0, 2)
@@ -1050,7 +1098,7 @@ describe('Lobbies - Team melee', () => {
   })
 
   test('should seat a benched player in an empty team in the races it kept', () => {
-    let l = addPlayer(TEAM_MELEE_2, 1, 0, humanAt(1, 'r', 1000))
+    let l = addPlayer(TEAM_FFA_2, 1, 0, humanAt(1, 'r', 1000))
     l = withTeamRaces(l, 1, ['t', 'z', 'p', 'z'])
     l = removePlayer(l, 1, 0, l.teams[1].slots[0])!
     l = addToBench(l, { userId: makeSbUserId(2), race: 'r', joinedAt: 2000 })
@@ -1060,7 +1108,9 @@ describe('Lobbies - Team melee', () => {
     expect(l.teams[1].slots[1]).toMatchObject({ type: 'human', userId: makeSbUserId(2), race: 'z' })
     expect(teamRaces(l, 1)).toEqual(['t', 'z', 'p', 'z'])
   })
+})
 
+describe('Lobbies - Team melee slots', () => {
   test('should support closing an open slot', () => {
     let lobby = TEAM_MELEE_2
     expect(lobby.teams[0].slots[0]).toEqual(lobby.host)
@@ -2343,7 +2393,7 @@ describe('Lobbies - settings changes', () => {
   })
 
   test('should drop the races picked for empty slots when controlled teams give way', () => {
-    let lobby = withTeamRaces(TEAM_MELEE_2, 0, ['p', 'z', 't', 'z'])
+    let lobby = withTeamRaces(TEAM_FFA_2, 0, ['p', 'z', 't', 'z'])
     lobby = addPlayer(lobby, 1, 0, humanAt(1, 't', 1000))
 
     const updated = applySettingsChange(
@@ -2685,16 +2735,20 @@ describe('Lobbies - settings changes', () => {
       settingsFor(lobby, { gameType: GameType.TeamMelee, gameSubType: 2, numSlots: 8 }),
     )
 
-    // Nobody has picked races for the new layout's slots, so the people poured into it keep their
-    // own, and the rest of each team starts out Random like any new team's slots
+    // Each team's first occupant chooses its shared race.
     expect(updated.teams[0].slots[0]).toMatchObject({ userId: HOST_USER_ID, race: 'p' })
     expect(updated.teams[1].slots[0]).toMatchObject({ userId: makeSbUserId(1), race: 'z' })
-    expect(teamRaces(updated, 0)).toEqual(['p', 'r', 'r', 'r'])
-    expect(teamRaces(updated, 1)).toEqual(['z', 'r', 'r', 'r'])
+    expect(teamRaces(updated, 0)).toEqual(['p', 'p', 'p', 'p'])
+    expect(teamRaces(updated, 1)).toEqual(['z', 'z', 'z', 'z'])
   })
 
-  test('should seat observers in the race of their team melee slot when turning observers off', () => {
-    let lobby = addPlayer(TEAM_MELEE_WITH_OBSERVERS, 1, 1, humanAt(1, 'r', 1000))
+  test('should seat observers in the race of their Team FFA slot when turning observers off', () => {
+    let lobby = addPlayer(
+      { ...TEAM_MELEE_WITH_OBSERVERS, gameType: GameType.TeamFreeForAll },
+      1,
+      1,
+      humanAt(1, 'r', 1000),
+    )
     lobby = withTeamRaces(lobby, 1, ['t', 'z', 'p', 'z'])
     lobby = makeObserver(lobby, 1, 1)
 

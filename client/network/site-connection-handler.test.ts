@@ -5,12 +5,16 @@ import { TypedIpcRenderer } from '../../common/ipc'
 import { siteConnectionPath } from '../../common/websockets'
 import { dispatch } from '../dispatch-registry'
 import { jotaiStore } from '../jotai-store'
-import { showConnectionRefused } from './connection-refused-dialog'
+import { showConnectionRefused, showSessionReplaced } from './connection-refused-dialog'
+import { UNAUTHORIZED_EMITTER } from './fetch'
 import { isConnectedAtom, nextSiteConnectionState, siteConnectionAtom } from './network-atoms'
 import siteConnectionHandler from './site-connection-handler'
 
 vi.mock('../dispatch-registry', () => ({ dispatch: vi.fn() }))
-vi.mock('./connection-refused-dialog', () => ({ showConnectionRefused: vi.fn() }))
+vi.mock('./connection-refused-dialog', () => ({
+  showConnectionRefused: vi.fn(),
+  showSessionReplaced: vi.fn(),
+}))
 vi.mock('../logging/logger', () => ({
   default: { verbose: vi.fn(), error: vi.fn(), warning: vi.fn() },
 }))
@@ -80,6 +84,19 @@ test('disconnect actions only follow a connect action', () => {
     [{ type: '@network/connect' }],
     [{ type: '@network/disconnect' }],
   ])
+})
+
+test('a replacement ends the local session and stops automatic reconnects', () => {
+  const signOut = vi.fn()
+  UNAUTHORIZED_EMITTER.once('unauthorized', signOut)
+  socket.emit('connect')
+  socket.connectionEvent({ type: 'admitted' })
+  socket.connectionEvent({ type: 'sessionReplaced' })
+  expect(socket.disconnect).toHaveBeenCalledBefore(signOut)
+  expect(signOut).toHaveBeenCalledExactlyOnceWith('websocket')
+  expect(status()).toBe('disconnected')
+  expect(showSessionReplaced).toHaveBeenCalledOnce()
+  expect(showConnectionRefused).not.toHaveBeenCalled()
 })
 
 test('refusal is final', () => {
