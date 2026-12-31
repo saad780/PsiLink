@@ -5,7 +5,7 @@ import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { UnspireUpdater } from './unspire-updater'
+import { ManualUpdateChecks, UnspireUpdater } from './unspire-updater'
 
 const { spawn, readManifest } = vi.hoisted(() => ({ spawn: vi.fn(), readManifest: vi.fn() }))
 vi.mock('node:child_process', () => ({ spawn }))
@@ -49,6 +49,51 @@ afterEach(async () => {
   vi.useRealTimers()
   vi.resetAllMocks()
   await rm(temp, { recursive: true, force: true })
+})
+
+test('manual checks share the active poll and are rate limited even after failure', async () => {
+  vi.useFakeTimers({ toFake: ['performance'] })
+  const checks = new ManualUpdateChecks()
+  const pending = Promise.withResolvers<Response>()
+  fetch.mockReturnValueOnce(pending.promise)
+  const poll = updater.check()
+  const request = checks.request(updater)
+  expect(await checks.request(updater)).toEqual({ status: 'limited', retryAfterMs: 60_000 })
+  pending.reject(new Error('offline'))
+  expect(await poll).toBe('failed')
+  expect(await request).toEqual({ status: 'failed', retryAfterMs: 60_000 })
+  vi.advanceTimersByTime(59_999)
+  expect(await checks.request(updater)).toEqual({ status: 'limited', retryAfterMs: 1 })
+  expect(fetch).toHaveBeenCalledTimes(2)
+  vi.advanceTimersByTime(1)
+  fetch.mockResolvedValueOnce(new Response('manifest'))
+  expect(await checks.request(updater)).toEqual({ status: 'available', retryAfterMs: 60_000 })
+  expect(fetch).toHaveBeenCalledTimes(3)
+  expect(spawn).not.toHaveBeenCalled()
+})
+
+test('a manual check covers a scheduled poll without disabling later automatic checks', async () => {
+  vi.useFakeTimers()
+  updater.start()
+  fetch.mockResolvedValueOnce(new Response('manifest'))
+  await new ManualUpdateChecks().request(updater)
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(fetch).toHaveBeenCalledTimes(2)
+  fetch.mockResolvedValueOnce(new Response('manifest'))
+  await vi.advanceTimersByTimeAsync(30 * 60 * 1000)
+  expect(fetch).toHaveBeenCalledTimes(3)
+})
+
+test('only a verified release can report that the client is current', async () => {
+  fetch.mockResolvedValueOnce(new Response('', { status: 404 }))
+  expect(await updater.check()).toBe('unavailable')
+  fetch.mockResolvedValueOnce(new Response('bad signature'))
+  readManifest.mockReturnValueOnce(undefined)
+  expect(await updater.check()).toBe('invalid')
+  fetch.mockResolvedValueOnce(new Response('manifest'))
+  readManifest.mockReturnValueOnce({ ...release, version: '1.0.0' })
+  expect(await updater.check()).toBe('current')
+  expect(spawn).not.toHaveBeenCalled()
 })
 
 test('aborts a stalled update, cleans up and allows another download', async () => {
@@ -149,6 +194,7 @@ test('a late periodic check cannot replace a release being downloaded', async ()
   fetch.mockReturnValueOnce(pending.promise).mockReturnValueOnce(download.promise)
   const check = updater.check()
   const install = updater.install()
+  expect(await updater.check()).toBe('busy')
   readManifest.mockReturnValue({ ...release, version: '1.0.2' })
   pending.resolve(new Response('later release'))
   await check

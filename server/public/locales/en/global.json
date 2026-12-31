@@ -1076,6 +1076,16 @@
     "windowsOnly": "The app runs on Windows PCs."
   },
   "clientUpdate": {
+    "check": {
+      "checking": "Checking…",
+      "cooldown": " · {{seconds}}s",
+      "current": "Up to date",
+      "failed": "Check failed",
+      "idle": "Check for updates",
+      "invalid": "Unverified update",
+      "limited": "Check again",
+      "unavailable": "No update feed"
+    },
     "errorBoundary": {
       "contents": "Something went wrong while updating. Please visit <2>our website</2> to download the latest version.",
       "title": "Error while updating"

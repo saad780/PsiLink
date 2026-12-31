@@ -129,6 +129,12 @@ Renew before expiry. Repeat the configuration command on renewal. When the IP is
 
 ### Updates
 
+For a manual check, enter the server address and select **Check for updates** beside the
+version in the launcher. You can also check from the title bar after connecting. Both buttons
+share a one-minute cooldown. If an update is available, choose **Update now** to download,
+verify and install it. A check from the server picker leaves your saved servers unchanged
+and returns you to the picker after the update. Finish any games or replays before installing.
+
 Each release uses one client version on both platforms. The Linux ZIP includes the same Windows installer the server distributes to connected clients. Publish both website downloads for the same version and commit before advancing the signed update feed. The Linux desktop launcher stays in place when the client updates inside Wine.
 
 Clients from version 12.9.0 onward update themselves from the server they connect to. They check `https://<server>/updates/update.json` when they connect and every 30 minutes, and when a later release is there they offer it: **Update now** downloads the installer, checks it, installs it, and opens PsiLink again connected to the same server. **Later** leaves a small download mark next to the version number in the title bar that brings the offer back. An update never starts during a game.

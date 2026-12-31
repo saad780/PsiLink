@@ -57,6 +57,7 @@ export function receiveUpdateState(state: UnspireUpdateState) {
   changeUpdateState(draft => {
     const failedNow = state.phase === 'error' && draft.phase !== 'error'
     draft.phase = state.phase
+    draft.canCheck = state.canCheck
     draft.version = state.version
     draft.required = state.required
     draft.progress = state.progress

@@ -35,7 +35,7 @@ import {
   ScrSettings,
 } from './settings/local-settings'
 import { ShieldBatteryFileResult } from './shieldbattery-file'
-import { UnspireUpdateState } from './unspire-update'
+import { UnspireUpdateState, UpdateCheckResult } from './unspire-update'
 import { ClientProof } from './users/client-proof'
 import { SbUserId } from './users/sb-user-id'
 
@@ -145,6 +145,8 @@ export interface InGameReportResult {
 
 /** RPCs that can be invoked by the renderer process to run code in the main process. */
 interface IpcInvokeables {
+  updaterCheck: () => UpdateCheckResult
+
   'lan-action': (
     action: 'host' | 'join' | 'leave' | 'online' | 'race' | 'ready' | 'start',
     data?: string | { name: string; race: string; classic?: boolean; id?: string },

@@ -1,4 +1,5 @@
-import { app, BrowserWindow, clipboard, net, Session, session } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, net, Session, session } from 'electron'
+import isDev from 'electron-is-dev'
 import { createHash, randomUUID } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -10,9 +11,10 @@ import {
   verifyAuthorityCertificate,
   verifyPrivateCertificate,
 } from './rally-trust'
+import { type ManualUpdateChecks, UnspireUpdater } from './unspire-updater'
 
 /** Runs before the site renderer, without network access, preload or access to saved accounts. */
-export async function chooseServer() {
+export async function chooseServer(checks: ManualUpdateChecks) {
   const file = path.join(app.getPath('userData'), 'servers.json')
   const previous = await readFile(file, 'utf8')
     .then(data => JSON.parse(data))
@@ -41,40 +43,98 @@ header{display:flex;align-items:center;gap:14px;margin:0 0 8px}h1{margin:0;line-
 label{color:#d3cdec}input,button{font:inherit;border-radius:8px;width:100%;padding:12px;box-sizing:border-box}
 input{background:#191230;color:#f2eeff;border:1px solid #3a2482;margin:8px 0 14px;outline:none}input:focus{border-color:#7448f0;box-shadow:0 0 0 3px rgb(116 72 240/.3)}
 button{border:0;background:linear-gradient(135deg,#7448f0,#5631c2);color:#fff;font-weight:600;letter-spacing:.4px;cursor:pointer}button:hover{filter:brightness(1.1)}
-#status{display:block;margin-top:14px;color:#7ef0ff}
+#status{display:block;margin-top:12px;color:#7ef0ff}
+#updates{display:flex;align-items:center;justify-content:space-between;margin-top:10px;font-size:13px;color:#b8afd6}
+#updates button{width:auto;padding:4px 0 4px 8px;color:#7ef0ff;background:transparent}
+#updates button:hover{text-decoration:underline}
 </style><header><svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 64 64"><defs><linearGradient id="psi-arms" x2="0" y2="1"><stop stop-color="#79f6ff"/><stop offset=".56" stop-color="#9480ff"/><stop offset="1" stop-color="#6434ef"/></linearGradient><linearGradient id="psi-axis" x2="0" y2="1"><stop stop-color="#ffffff"/><stop offset=".52" stop-color="#dacfff"/><stop offset="1" stop-color="#8250ff"/></linearGradient></defs><path fill="url(#psi-arms)" d="M2 6 17 16 20 30 32 38 44 30 47 16 62 6 54 35 32 50 10 35Z"/><path fill="#5122d2" d="M10 35 20 30 32 38 44 30 54 35 32 50Z"/><path fill="url(#psi-axis)" d="M32 1 39 12 37 51 32 63 27 51 25 12Z"/><path fill="#6c42ff" opacity=".33" d="M32 1 39 12 37 51 32 63Z"/></svg><h1 aria-label="PsiLink"><svg xmlns="http://www.w3.org/2000/svg" width="184" height="36" viewBox="0 0 118 20"><g fill="currentColor" fill-rule="evenodd"><path d="M0 19V1H12L15 4V10L12 13H4V19ZM4 5V9H11V5Z"/><path d="M20 19V15H31V12H23L20 9V4L23 1H35V5H24V8H32L35 11V16L32 19Z"/><path d="M40 19V1H44V19ZM50 1H54V15H64V19H50ZM69 19V1H73V19Z"/><path d="M79 19V1H83L91 12V1H95V19H91L83 8V19Z"/><path d="M101 19V1H105V8H107L113 1H118L110.5 10 118 19H113L107 12H105V19Z"/></g></svg></h1></header><p>Private multiplayer for StarCraft</p>
 <form action="https://connect.invalid/"><label>Server IP address<input autofocus required autocomplete="off" name="ip" list="previous" placeholder="192.0.2.1 or 192.0.2.1:443" maxlength="21" value="${addresses[0] ?? ''}"></label>
 <datalist id="previous">${addresses.map(a => '<option value="' + a + '">').join('')}</datalist>
-<button>Connect to server</button><button name="copy" value="1" style="margin-top:8px;background:#241d3a;color:#f2eeff">Copy server address</button><button formnovalidate name="lan" value="1" style="margin-top:18px;background:transparent;border:1px solid #66528d;color:#7ef0ff">Play on LAN</button><output id="status" aria-live="polite"></output></form></html>`
+<button>Connect to server</button><button name="copy" value="1" style="margin-top:8px;background:#241d3a;color:#f2eeff">Copy server address</button><button formnovalidate name="lan" value="1" style="margin-top:18px;background:transparent;border:1px solid #66528d;color:#7ef0ff">Play on LAN</button>
+${isDev ? '' : `<div id="updates">v${app.getVersion()}<button name="updates" value="1">Check for updates</button></div>`}
+<output id="status" aria-live="polite"></output></form></html>`
   await picker.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(page))
   return new Promise<BrowserWindow | { lan: BrowserWindow } | undefined>(resolve => {
     picker.once('closed', () => resolve(undefined))
     let pending = false
+    let offer: { origin: string; updater: UnspireUpdater } | undefined
     const status = (message: string) =>
       picker.webContents.executeJavaScript(
         'document.getElementById("status").textContent=' + JSON.stringify(message),
       )
+    const checkUpdates = async (origin: string) => {
+      // A deferred offer or failed download can be retried without polling the feed again.
+      if (offer?.origin !== origin || !checks.retryAfterMs) {
+        offer = undefined
+        const updater = new UnspireUpdater({
+          origin,
+          session: session.defaultSession,
+          reconnect: false,
+          inGame: () => false,
+          quit: () => app.quit(),
+          publish: ({ phase, progress }) => {
+            if (picker.isDestroyed()) return
+            if (phase === 'downloading' && progress) {
+              const percent = Math.floor((100 * progress.bytesTransferred) / progress.totalBytes)
+              status(`Downloading update… ${percent}%`).catch(() => {})
+            }
+          },
+        })
+        const result = await checks.request(updater)
+        if (picker.isDestroyed()) return
+        if (result.status !== 'available') {
+          const messages = {
+            limited: `Check again in ${Math.ceil(result.retryAfterMs / 1000)} seconds.`,
+            current: 'PsiLink is up to date on this server.',
+            unavailable: 'This server does not offer updates.',
+            invalid: 'Could not verify the update. Installation blocked.',
+            failed: 'Could not check for updates. Check the server address.',
+            busy: 'Update in progress.',
+          }
+          await status(messages[result.status])
+          return
+        }
+        offer = { origin, updater }
+      }
+      const { updater } = offer
+      const version = updater.state().version
+      await status(`PsiLink ${version} is available.`)
+      const { response } = await dialog.showMessageBox(picker, {
+        type: 'info',
+        message: `Update to PsiLink ${version}?`,
+        detail: 'PsiLink will download the update and restart.',
+        buttons: ['Update now', 'Later'],
+        cancelId: 1,
+      })
+      if (response !== 0 || picker.isDestroyed()) return
+      await updater.install()
+      if (!picker.isDestroyed() && updater.state().phase === 'error') {
+        await status('Update failed. Check for updates again to retry.')
+      }
+    }
     const submit = async (url: string) => {
       if (pending || !url.startsWith('https://connect.invalid/?')) return
-      if (new URL(url).searchParams.has('lan')) {
+      const params = new URL(url).searchParams
+      if (params.has('lan')) {
         pending = true
         picker.hide()
         resolve({ lan: picker })
         return
       }
-      const origin = serverOrigin(new URL(url).searchParams.get('ip') ?? '')
+      const origin = serverOrigin(params.get('ip') ?? '')
       if (!origin) {
         await status('Enter a valid IPv4 address and optional port.')
         return
       }
-      if (new URL(url).searchParams.has('copy')) {
+      if (params.has('copy')) {
         await clipboard.writeText(new URL(origin).host)
         await status('Server address copied.')
         return
       }
       pending = true
       try {
-        await status('Checking the server…')
+        const updating = !isDev && params.has('updates')
+        await status(updating ? 'Checking for updates…' : 'Checking the server…')
         const ip = new URL(origin).hostname
         const pin = await privateCertificate(ip)
         const configureTrust = (target: Session) => {
@@ -97,6 +157,10 @@ button{border:0;background:linear-gradient(135deg,#7448f0,#5631c2);color:#fff;fo
           })
         }
         configureTrust(session.defaultSession)
+        if (updating) {
+          await checkUpdates(origin)
+          return
+        }
         const reply = await net.fetch(origin + '/config', {
           redirect: 'error',
           signal: AbortSignal.timeout(8000),

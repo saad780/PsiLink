@@ -23,6 +23,7 @@ afterEach(async () => {
     changeUpdateState(draft => {
       Object.assign(draft, NO_UNSPIRE_UPDATE)
       draft.version = undefined
+      draft.canCheck = undefined
       draft.progress = undefined
       draft.promptOpen = false
       draft.promptedVersion = undefined
@@ -56,6 +57,39 @@ async function receive(state: Partial<UnspireUpdateState>) {
 const available = { phase: 'available', version: '12.9.1' } as const
 
 describe('UpdateOverlay', () => {
+  test('manual checks show progress and the cooldown without starting an install', async () => {
+    const pending = Promise.withResolvers<{ status: 'current'; retryAfterMs: number }>()
+    const invoke = vi.spyOn(TypedIpcRenderer.prototype, 'invoke').mockReturnValue(pending.promise)
+    renderOverlay()
+    expect(screen.queryByText('Check for updates')).toBeNull()
+    await receive({ canCheck: true })
+    const check = screen.getByRole('button', { name: 'Check for updates' })
+    fireEvent.click(check)
+    expect(check.textContent).toContain('Checking…')
+    fireEvent.click(check)
+    expect(invoke).toHaveBeenCalledExactlyOnceWith('updaterCheck')
+    await act(async () => pending.resolve({ status: 'current', retryAfterMs: 59_100 }))
+    expect(check.textContent).toContain('Up to date')
+    expect(check.textContent).toContain('60s')
+    expect(check.hasAttribute('disabled')).toBe(true)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  test('a manual check that finds a release opens the ordinary install prompt', async () => {
+    vi.spyOn(TypedIpcRenderer.prototype, 'invoke').mockImplementation(async () => {
+      receiveUpdateState({ ...NO_UNSPIRE_UPDATE, ...available, canCheck: true })
+      return { status: 'available' as const, retryAfterMs: 60_000 }
+    })
+    const send = vi.spyOn(TypedIpcRenderer.prototype, 'send').mockImplementation(() => {})
+    renderOverlay()
+    await receive({ canCheck: true })
+    fireEvent.click(screen.getByText('Check for updates'))
+    expect(await screen.findByText('Update available')).toBeDefined()
+    expect(send).not.toHaveBeenCalledWith('updaterQuitAndInstall')
+    fireEvent.click(screen.getByText('Update now'))
+    expect(send).toHaveBeenCalledWith('updaterQuitAndInstall')
+  })
+
   test('shows nothing, and leaves keys to the page, when there is no update', async () => {
     const keysBeneath = vi.fn(() => true)
     renderOverlay(keysBeneath)

@@ -11,6 +11,7 @@ import {
   UnspireUpdatePhase,
   UnspireUpdateProgress,
   UnspireUpdateState,
+  UpdateCheckResult,
 } from '../common/unspire-update'
 import { downloadVerifiedFile, hasVerifiedFile } from './download-file'
 import logger from './logger'
@@ -19,6 +20,7 @@ import { isNewerVersion, readUpdateManifest, UpdateManifest } from './unspire-up
 
 const FIRST_CHECK_DELAY_MS = 5_000
 const CHECK_INTERVAL_MS = 30 * 60 * 1000
+const MANUAL_CHECK_INTERVAL_MS = 60_000
 const PROGRESS_INTERVAL_MS = 250
 /** The signed manifest is a few hundred bytes; anything much larger isn't one. */
 const MAX_MANIFEST_BYTES = 64 * 1024
@@ -45,6 +47,27 @@ export interface UnspireUpdaterOptions {
   /** Tells the renderer where the update stands. */
   publish: (state: UnspireUpdateState) => void
   quit: (reason: string) => void
+  /** The server picker has no active connection to restore after installation. */
+  reconnect?: boolean
+}
+
+type CheckStatus = Exclude<UpdateCheckResult['status'], 'limited'>
+
+/** One cooldown in the main process, shared by the server picker and connected window. */
+export class ManualUpdateChecks {
+  private nextCheck = 0
+
+  get retryAfterMs() {
+    return Math.max(0, Math.ceil(this.nextCheck - performance.now()))
+  }
+
+  async request(updater: UnspireUpdater): Promise<UpdateCheckResult> {
+    const retryAfterMs = this.retryAfterMs
+    if (retryAfterMs) return { status: 'limited', retryAfterMs }
+    this.nextCheck = performance.now() + MANUAL_CHECK_INTERVAL_MS
+    const status = await updater.check()
+    return { status, retryAfterMs: this.retryAfterMs }
+  }
 }
 
 /** Where updates are downloaded to, and their install script written. */
@@ -61,17 +84,21 @@ export class UnspireUpdater {
   private phase: UnspireUpdatePhase = 'none'
   private progress: UnspireUpdateProgress | undefined
   private cleanup?: Promise<void>
-  private checking = false
+  private checking?: Promise<CheckStatus>
+  private lastCheck = -Infinity
 
   constructor(private readonly options: UnspireUpdaterOptions) {}
 
   start() {
+    this.publishState()
     // An installed update leaves its installer behind, since it ran from there while PsiLink was
     // closed. Wait for cleanup before writing a download into the same directory.
     this.cleanup = rm(updateDir(), { recursive: true, force: true }).catch(err => {
       logger.warning(`Couldn't remove an earlier update download: ${getErrorStack(err)}`)
     })
     const check = () => {
+      // A manual check just before the scheduled poll already did its work.
+      if (performance.now() - this.lastCheck < MANUAL_CHECK_INTERVAL_MS) return
       this.check().catch(err => {
         logger.error(`Error checking for a PsiLink update: ${getErrorStack(err)}`)
       })
@@ -83,6 +110,7 @@ export class UnspireUpdater {
   state(): UnspireUpdateState {
     return {
       phase: this.phase,
+      canCheck: true,
       version: this.manifest?.version,
       required: this.manifest?.required ?? false,
       progress: this.progress,
@@ -102,9 +130,19 @@ export class UnspireUpdater {
     return this.phase === 'downloading' || this.phase === 'installing'
   }
 
-  async check() {
-    if (this.checking || this.busy) return
-    this.checking = true
+  async check(): Promise<CheckStatus> {
+    if (this.busy) return 'busy'
+    if (this.checking) return this.checking
+    this.lastCheck = performance.now()
+    this.checking = this.fetchManifest()
+    try {
+      return await this.checking
+    } finally {
+      this.checking = undefined
+    }
+  }
+
+  private async fetchManifest(): Promise<CheckStatus> {
     try {
       const reply = await this.options.session.fetch(this.options.origin + '/updates/update.json', {
         cache: 'no-store',
@@ -113,17 +151,17 @@ export class UnspireUpdater {
       })
       if (!reply.ok) {
         await reply.body?.cancel()
-        if (reply.status === 404) return
+        if (reply.status === 404) return 'unavailable'
         throw new Error(`HTTP ${reply.status}`)
       }
       const manifest = await readManifest(reply)
       // A player can accept the current offer while a periodic check is still in flight.
-      if (this.busy) return
+      if (this.busy) return 'busy'
       if (!manifest) {
         logger.warning('Ignoring an update manifest the PsiLink release key did not sign')
-        return
+        return 'invalid'
       }
-      if (!isNewerVersion(manifest.version, app.getVersion())) return
+      if (!isNewerVersion(manifest.version, app.getVersion())) return 'current'
       if (
         manifest.version === this.manifest?.version &&
         manifest.sha512 === this.manifest.sha512 &&
@@ -133,17 +171,17 @@ export class UnspireUpdater {
           this.manifest = manifest
           this.publishState()
         }
-        return
+        return 'available'
       }
       logger.info(`PsiLink ${manifest.version} is available`)
       this.manifest = manifest
       this.phase = 'available'
       this.progress = undefined
       this.publishState()
+      return 'available'
     } catch (err) {
       logger.warning(`Checking for a PsiLink update failed: ${getErrorStack(err)}`)
-    } finally {
-      this.checking = false
+      return 'failed'
     }
   }
 
@@ -158,7 +196,10 @@ export class UnspireUpdater {
     try {
       const installer = await this.download(manifest)
       const script = path.join(path.dirname(installer), 'install.cmd')
-      await writeFile(script, installScript(installer, process.execPath, process.argv.slice(1)))
+      await writeFile(
+        script,
+        installScript(installer, process.execPath, process.argv.slice(1), this.options.reconnect),
+      )
       this.progress = undefined
       // Recheck after all file I/O, immediately before starting the installer.
       if (this.options.inGame()) {

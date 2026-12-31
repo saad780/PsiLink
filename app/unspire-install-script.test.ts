@@ -20,3 +20,14 @@ test('an option holding a quote is left out rather than breaking the script', ()
   const script = installScript('C:\\setup.exe', 'C:\\Unspire.exe', ['--a="b"', '--c'])
   expect(script).toContain('start "" "C:\\Unspire.exe" "--c" "--unspire-updated"')
 })
+
+test('a manual update from the picker does not connect to a previously saved server', () => {
+  const script = installScript(
+    'setup.exe',
+    'PsiLink.exe',
+    ['--unspire-updated', '--lang=ko'],
+    false,
+  )
+  expect(script).not.toContain('--unspire-updated')
+  expect(script).toContain('start "" "PsiLink.exe" "--lang=ko"')
+})

@@ -9,6 +9,11 @@
  */
 export type UnspireUpdatePhase = 'none' | 'available' | 'downloading' | 'installing' | 'error'
 
+export interface UpdateCheckResult {
+  status: 'current' | 'available' | 'unavailable' | 'invalid' | 'failed' | 'limited' | 'busy'
+  retryAfterMs: number
+}
+
 export interface UnspireUpdateProgress {
   bytesTransferred: number
   totalBytes: number
@@ -17,6 +22,8 @@ export interface UnspireUpdateProgress {
 
 export interface UnspireUpdateState {
   phase: UnspireUpdatePhase
+  /** Only installed clients connected to a server can request a check over IPC. */
+  canCheck?: boolean
   /** The version the update installs. */
   version?: string
   /** Whether the release asks to be installed without offering to put it off. */

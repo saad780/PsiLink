@@ -69,7 +69,7 @@ import { LocalSettingsManager, ScrSettingsManager } from './settings'
 import type { NewInstanceNotification } from './single-instance'
 import SystemTray from './system-tray'
 import { hideToTray, showWindow } from './tray-window'
-import { UnspireUpdater } from './unspire-updater'
+import { ManualUpdateChecks, UnspireUpdater } from './unspire-updater'
 import { getUserDataPath } from './user-data-path'
 import { DEFAULT_IDLE_THRESHOLD_MS, UserIdleWatcher } from './user-idle-watcher'
 
@@ -158,6 +158,7 @@ protocol.registerSchemesAsPrivileged([
 // Keep a reference to the window and system tray objects so they don't get GC'd and closed
 let mainWindow: BrowserWindow | null
 let updater: UnspireUpdater | undefined
+const manualUpdateChecks = new ManualUpdateChecks()
 let systemTray: SystemTray
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 let gameServer: GameServer
@@ -701,6 +702,9 @@ function setupIpc(localSettings: LocalSettingsManager, scrSettings: ScrSettingsM
       mainWindow.minimize()
     })
 
+  ipcMain.handle('updaterCheck', () =>
+    updater ? manualUpdateChecks.request(updater) : { status: 'unavailable', retryAfterMs: 0 },
+  )
   ipcMain.on('updaterGetState', event => {
     TypedIpcSender.from(event.sender).send('updaterState', updater?.state() ?? NO_UNSPIRE_UPDATE)
   })
@@ -1569,7 +1573,9 @@ async function createWindow() {
 }
 
 async function startRallyRoom() {
-  const picker = process.argv.includes('--lan') ? { lan: undefined } : await chooseServer()
+  const picker = process.argv.includes('--lan')
+    ? { lan: undefined }
+    : await chooseServer(manualUpdateChecks)
   if (!picker) {
     app.quit()
     return
