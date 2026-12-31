@@ -3,7 +3,7 @@
   "productName": "PsiLink-Local",
   "productFilename": "PsiLink-Local",
   "private": true,
-  "version": "12.11.0",
+  "version": "12.11.1",
   "description": "PsiLink private multiplayer for StarCraft: Remastered",
   "main": "dist/index.js",
   "license": "MIT",
