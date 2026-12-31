@@ -1101,6 +1101,14 @@ impl<'e> Analysis<'e> {
         self.0.select_units()
     }
 
+    pub fn is_selecting(&mut self) -> Option<Operand<'e>> {
+        self.0.is_selecting()
+    }
+
+    pub fn find_unit_for_click(&mut self) -> Option<VirtualAddress> {
+        self.0.find_unit_for_click()
+    }
+
     /// `void(group: u8)` (cdecl): recalls the local player's control group `group`, selecting
     /// the units the game's group table holds for it and sending the recall command. Every
     /// recall the UI makes goes through it.

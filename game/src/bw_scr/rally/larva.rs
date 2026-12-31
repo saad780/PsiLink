@@ -85,6 +85,44 @@ mod tests {
     use super::*;
 
     #[test]
+    fn shift_removing_a_hive_excludes_its_larvae_and_promotes_the_next_base() {
+        let mut sprite: bw::Sprite = unsafe { std::mem::zeroed() };
+        let mut slots: [bw::Unit; 8] = unsafe { std::mem::zeroed() };
+        for slot in &mut slots {
+            slot.flingy.sprite = &raw mut sprite;
+            slot.unit_id = unit::HIVE.0;
+        }
+        slots[1].unit_id = unit::LAIR.0;
+        slots[2].unit_id = unit::HATCHERY.0;
+        slots[3].player = 1;
+        slots[4].minor_unique_index = 1;
+        for i in 0..3 {
+            slots[5 + i].unit_id = unit::LARVA.0;
+            slots[5 + i].related = &raw mut slots[i];
+        }
+        let array = unsafe { UnitArray::new(slots.as_mut_ptr(), slots.len()) };
+        let click = |tags, target| {
+            super::super::toggle_building(tags, target, limit(BUILDINGS), |tag| {
+                resolve(array, tag, 0).map(|u| u.id())
+            })
+        };
+        assert!(click(vec![1], 4).is_none());
+        assert!(click(vec![1], 5).is_none());
+        let pair = click(vec![1], 3).unwrap();
+        let bases = click(pair, 2).unwrap();
+        let group = Selection {
+            tags: click(bases, 1).unwrap(),
+            buildings: true,
+            enabled: BUILDINGS,
+            ..Default::default()
+        };
+        assert_eq!(group.tags, [3, 2]);
+        let primary = array.get_by_unique_id(group.tags[0]).unwrap();
+        let active = (6..=8).filter_map(|tag| array.get_by_unique_id(tag));
+        assert_eq!(group.larvae(array, primary, active).unwrap().tags, [8, 7]);
+    }
+
+    #[test]
     fn collects_in_base_order_up_to_the_players_limit() {
         let mut sprite: bw::Sprite = unsafe { std::mem::zeroed() };
         let mut slots: [bw::Unit; 20] = unsafe { std::mem::zeroed() };

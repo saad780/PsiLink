@@ -261,6 +261,72 @@ fn selection_kind(id: bw_dat::UnitId) -> bw_dat::UnitId {
     }
 }
 
+pub(super) struct BuildingClicks {
+    pub(super) is_selecting: super::Value<u8>,
+    pub(super) find_unit_for_click: unsafe extern "C" fn(u32, u32) -> *mut bw::Unit,
+}
+
+/// The window receives the release before SC:R finishes its selection. Save the primary
+/// building even when it is the only one, since only groups have an entry in ACTIVE.
+fn shift_building_click(map: Pos2, mut saved: Vec<u32>) -> Option<Action> {
+    let game = bw::get_bw();
+    let clicks = game.building_clicks.as_ref()?;
+    unsafe {
+        // Only a map selection starts this drag. Rally targets, placement and console clicks
+        // never do. Use SC:R's hit test so a unit on top of a building wins the same click.
+        if clicks.is_selecting.resolve() == 0
+            || !(0.0..game.map_width_pixels.resolve() as f32).contains(&map.x)
+            || !(0.0..game.map_height_pixels.resolve() as f32).contains(&map.y)
+        {
+            return None;
+        }
+        let player = game.local_unique_player_id.resolve() as u8;
+        let primary = game.client_selection()[0]?;
+        if !primary.id().is_building() || !available(primary, player) {
+            return None;
+        }
+        let array = game.unit_array()?;
+        let first = array.to_unique_id(primary);
+        if saved.is_empty() {
+            saved.push(first);
+        } else if saved[0] != first {
+            return None;
+        }
+        let hit = Unit::from_ptr((clicks.find_unit_for_click)(map.x as u32, map.y as u32))?;
+        if !hit.id().is_building() || !available(hit, player) {
+            return None;
+        }
+        Some(Action::ToggleBuilding(saved, array.to_unique_id(hit)))
+    }
+}
+
+/// Recheck every member after native input. A mixed drag selection has no single type to
+/// extend. Removing the primary promotes the next building without reordering the others.
+fn toggle_building(
+    mut tags: Vec<u32>,
+    clicked: u32,
+    cap: usize,
+    building: impl Fn(u32) -> Option<bw_dat::UnitId>,
+) -> Option<Vec<u32>> {
+    let kind = selection_kind(building(clicked)?);
+    if tags.is_empty()
+        || tags
+            .iter()
+            .any(|&tag| building(tag).map(selection_kind) != Some(kind))
+    {
+        return None;
+    }
+    if let Some(index) = tags.iter().position(|&tag| tag == clicked) {
+        if tags.len() == 1 {
+            return None;
+        }
+        tags.remove(index);
+    } else if tags.len() < cap {
+        tags.push(clicked);
+    }
+    Some(tags)
+}
+
 struct BuildingClick {
     tag: u32,
     pos: Pos2,
@@ -276,8 +342,97 @@ impl BuildingClick {
 }
 
 #[cfg(test)]
-mod double_click_tests {
+mod building_click_tests {
     use super::*;
+
+    #[test]
+    fn shift_click_toggles_one_base_and_keeps_selection_order() {
+        let bases = [unit::HIVE, unit::HATCHERY, unit::LAIR, unit::HIVE];
+        let click = |tags, target| {
+            toggle_building(tags, target, 12, |tag| bases.get(tag as usize - 1).copied())
+        };
+        let pair = click(vec![1], 4).unwrap();
+        assert_eq!(pair, [1, 4]);
+        let group = click(click(pair, 2).unwrap(), 3).unwrap();
+        assert_eq!(group, [1, 4, 2, 3]);
+        let group = click(group, 4).unwrap();
+        assert_eq!(group, [1, 2, 3]);
+        let group = click(group, 1).unwrap();
+        assert_eq!(group, [2, 3]);
+        assert_eq!(click(group, 3).unwrap(), [2]);
+        assert!(click(vec![2], 2).is_none());
+    }
+
+    #[test]
+    fn shift_click_needs_a_live_matching_group_and_respects_the_cap() {
+        let building = |tag| match tag {
+            1..=49 => Some(unit::GATEWAY),
+            50 => Some(unit::NEXUS),
+            _ => None,
+        };
+        for cap in [12, 24, 48] {
+            let full: Vec<_> = (1..=cap as u32).collect();
+            assert_eq!(
+                toggle_building(full.clone(), 49, cap, building).unwrap(),
+                full
+            );
+            let shorter = toggle_building(full, 1, cap, building).unwrap();
+            assert_eq!(shorter.len(), cap - 1);
+            let added = toggle_building(shorter, 49, cap, building).unwrap();
+            assert_eq!(added.len(), cap);
+            assert_eq!(added[0], 2);
+            assert_eq!(added[cap - 1], 49);
+        }
+        for (tags, target) in [
+            (vec![], 1),
+            (vec![1], 50),
+            (vec![1, 50], 2),
+            (vec![1, 51], 2),
+            (vec![1, 2], 51),
+        ] {
+            assert!(toggle_building(tags, target, 12, building).is_none());
+        }
+    }
+
+    #[test]
+    fn other_shift_gestures_keep_their_native_or_box_behavior() {
+        let pos = pos2(120.0, 100.0);
+        let mut controls = Controls {
+            can_use_keys: true,
+            projection: Some(Projection {
+                view: MapView {
+                    left: 0,
+                    top: 0,
+                    width: 853,
+                    height: 480,
+                },
+                width: 1600.0,
+                wide: true,
+            }),
+            ..Default::default()
+        };
+        for (enabled, modifiers) in [
+            (0, Modifiers::SHIFT),
+            (LIMIT, Modifiers::SHIFT),
+            (BUILDINGS, Modifiers::SHIFT | Modifiers::CTRL),
+            (BUILDINGS, Modifiers::SHIFT | Modifiers::ALT),
+        ] {
+            controls.enabled = enabled;
+            controls.pointer(pos, true, modifiers);
+            controls.pointer(pos, false, modifiers);
+            assert!(controls.pending.is_empty());
+        }
+        controls.pointer(pos, true, Modifiers::SHIFT);
+        controls.cancel_drag();
+        controls.pointer(pos, false, Modifiers::SHIFT);
+        assert!(controls.pending.is_empty());
+        controls.pointer(pos, true, Modifiers::SHIFT);
+        controls.pointer(pos2(130.0, 100.0), false, Modifiers::SHIFT);
+        assert!(matches!(
+            controls.pending.as_slice(),
+            [Action::Box(_, true, _)]
+        ));
+    }
 
     #[test]
     fn building_clicks_work_independently_of_the_expanded_unit_limit() {
@@ -300,8 +455,8 @@ mod double_click_tests {
                 ..Controls::default()
             };
             for _ in 0..2 {
-                controls.pointer(pos, true, false);
-                controls.pointer(pos, false, false);
+                controls.pointer(pos, true, Modifiers::NONE);
+                controls.pointer(pos, false, Modifiers::NONE);
             }
             assert!(matches!(
                 controls.pending.as_slice(),
@@ -384,6 +539,7 @@ struct DragStart {
     screen: Pos2,
     map: Pos2,
     saved: Vec<u32>,
+    shift_only: bool,
 }
 
 enum Action {
@@ -394,6 +550,7 @@ enum Action {
     /// A number key: the group, whether Ctrl and Shift were held, and when it was pressed.
     Group(usize, bool, bool, Instant),
     SameType(Pos2, Instant),
+    ToggleBuilding(Vec<u32>, u32),
     Box(Rect, bool, Vec<u32>),
 }
 
@@ -457,7 +614,7 @@ impl Controls {
         true
     }
 
-    pub(super) fn pointer(&mut self, pos: Pos2, pressed: bool, shift: bool) {
+    pub(super) fn pointer(&mut self, pos: Pos2, pressed: bool, modifiers: Modifiers) {
         let Some(projection) = self.projection else {
             return;
         };
@@ -475,18 +632,26 @@ impl Controls {
                 screen: pos,
                 map,
                 saved,
+                shift_only: modifiers == Modifiers::SHIFT,
             });
         } else if let Some(start) = self.start.take() {
             if start.screen.distance(pos) > 5.0 {
                 self.pending.push(Action::Box(
                     Rect::from_two_pos(start.map, map),
-                    shift,
+                    modifiers.shift,
                     start.saved,
                 ));
-            } else if !shift {
+            } else if !modifiers.shift {
                 self.pending.push(Action::SameType(pos, Instant::now()));
             } else {
                 self.building_click = None;
+                if self.enabled & BUILDINGS != 0
+                    && start.shift_only
+                    && modifiers == Modifiers::SHIFT
+                    && let Some(action) = shift_building_click(map, start.saved)
+                {
+                    self.pending.push(action);
+                }
             }
         }
     }
@@ -807,6 +972,22 @@ impl Controls {
                         .copied()
                         .filter(|&tag| resolve(array, tag, player).is_some_and(|u| u.id() == kind))
                         .collect()
+                }
+                Action::ToggleBuilding(saved, clicked) => {
+                    if !self.can_use_keys || self.enabled & BUILDINGS == 0 {
+                        continue;
+                    }
+                    let Some(tags) = toggle_building(saved, clicked, limit(self.enabled), |tag| {
+                        resolve(array, tag, player)
+                            .map(|u| u.id())
+                            .filter(|id| id.is_building())
+                    }) else {
+                        continue;
+                    };
+                    if tags == current {
+                        continue;
+                    }
+                    tags
                 }
                 Action::SameType(pos, time) => {
                     let scale = width / view.width.max(1) as f32;
@@ -1289,10 +1470,10 @@ mod group_recall_tests {
                     projection: Some(projection),
                     ..Default::default()
                 };
-                controls.pointer(pos2(width / 2.0, 100.0), true, false);
+                controls.pointer(pos2(width / 2.0, 100.0), true, Modifiers::NONE);
                 projection.view.left = if edge == 0.0 { 60 } else { 140 };
                 controls.projection = Some(projection);
-                controls.pointer(pos2(edge, 300.0), false, false);
+                controls.pointer(pos2(edge, 300.0), false, Modifiers::NONE);
                 let [Action::Box(rect, false, _)] = controls.pending.as_slice() else {
                     panic!("missing drag")
                 };

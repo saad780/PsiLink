@@ -1859,8 +1859,7 @@ impl OverlayState {
                         self.bw_mouse_down[button_idx] = pressed && deliver;
                         let console = deliver && pressed && press_pointer(pos);
                         if deliver && !console && button == PointerButton::Primary {
-                            self.rally
-                                .pointer(pos, pressed, current_egui_modifiers().shift);
+                            self.rally.pointer(pos, pressed, current_egui_modifiers());
                         }
                         if pressed && deliver && button == PointerButton::Primary {
                             self.shell.game_took_primary_press(pos);

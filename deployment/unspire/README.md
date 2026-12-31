@@ -35,6 +35,7 @@ On an ultrawide monitor, use **HD** graphics and leave **Pillarbox (4:3 aspect r
 | Drag over units | Select up to the lobby limit across the full width of the map view. Mobile units take priority in mixed boxes. |
 | Double-click a unit | Select your matching units on screen, up to the lobby limit of 12–48. |
 | Double-click a building | With **Multiple buildings** enabled, select your matching buildings on screen up to the lobby limit. Double-click any Hatchery, Lair or Hive to select all three types together. |
+| Shift-click a building | With **Multiple buildings** enabled, add or remove one of your buildings of the same type. Hatcheries, Lairs and Hives count as one type. You can scroll between bases and keep adding buildings up to the lobby limit. |
 | Drag over buildings | Select several buildings. The primary building supplies the command card. |
 | Select Larva (S) | Select larvae from all selected Hatcheries, Lairs and Hives, up to the lobby limit. |
 | Ctrl + number, Shift + number, number | Save, extend or recall a group. Press the number twice quickly to center the view on the group. |

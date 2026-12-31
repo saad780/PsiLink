@@ -615,6 +615,16 @@ impl BwScr {
             .cursor_scale_factor()
             .ok_or("cursor_scale_factor")?;
         let select_units = analysis.select_units().ok_or("select_units")?;
+        let building_clicks = match (analysis.is_selecting(), analysis.find_unit_for_click()) {
+            (Some(selecting), Some(find)) => Some(super::rally::BuildingClicks {
+                is_selecting: Value::new(ctx, selecting),
+                find_unit_for_click: unsafe { mem::transmute(find.0) },
+            }),
+            _ => {
+                warn!("Map selection unavailable, disabling Shift-click for buildings");
+                None
+            }
+        };
         let lookup_sound_id = analysis.lookup_sound_id().ok_or("lookup_sound")?;
         let play_sound = analysis.play_sound().ok_or("play_sound")?;
         let print_text_addr = analysis.print_text().ok_or("print_text")?;
@@ -745,6 +755,7 @@ impl BwScr {
                 selection_visuals,
                 selection_visual_pools,
             ),
+            building_clicks,
             sprites_by_y_tile: Value::new(ctx, sprites_by_y_tile),
             sprites_by_y_tile_end: Value::new(ctx, sprites_by_y_tile_end),
             sprite_x: (
