@@ -5,7 +5,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { UNSPIRE_UPDATED_FLAG } from '../common/unspire-update'
 import currentSession from './current-session'
-import { serverOrigin } from './rally-server'
+import { resolveServerOrigin, serverAddress } from './rally-server'
 import {
   privateCertificate,
   verifyAuthorityCertificate,
@@ -22,7 +22,8 @@ export async function chooseServer(checks: ManualUpdateChecks) {
   const install = typeof previous?.install === 'string' ? previous.install : randomUUID()
   const addresses: string[] = Array.isArray(previous?.addresses)
     ? previous.addresses
-        .filter((a: unknown) => typeof a === 'string' && serverOrigin(a))
+        .map((a: unknown) => (typeof a === 'string' ? serverAddress(a) : undefined))
+        .filter(Boolean)
         .slice(0, 8)
     : []
   const picker = new BrowserWindow({
@@ -48,7 +49,7 @@ button{border:0;background:linear-gradient(135deg,#7448f0,#5631c2);color:#fff;fo
 #updates button{width:auto;padding:4px 0 4px 8px;color:#7ef0ff;background:transparent}
 #updates button:hover{text-decoration:underline}
 </style><header><svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 64 64"><defs><linearGradient id="psi-arms" x2="0" y2="1"><stop stop-color="#79f6ff"/><stop offset=".56" stop-color="#9480ff"/><stop offset="1" stop-color="#6434ef"/></linearGradient><linearGradient id="psi-axis" x2="0" y2="1"><stop stop-color="#ffffff"/><stop offset=".52" stop-color="#dacfff"/><stop offset="1" stop-color="#8250ff"/></linearGradient></defs><path fill="url(#psi-arms)" d="M2 6 17 16 20 30 32 38 44 30 47 16 62 6 54 35 32 50 10 35Z"/><path fill="#5122d2" d="M10 35 20 30 32 38 44 30 54 35 32 50Z"/><path fill="url(#psi-axis)" d="M32 1 39 12 37 51 32 63 27 51 25 12Z"/><path fill="#6c42ff" opacity=".33" d="M32 1 39 12 37 51 32 63Z"/></svg><h1 aria-label="PsiLink"><svg xmlns="http://www.w3.org/2000/svg" width="184" height="36" viewBox="0 0 118 20"><g fill="currentColor" fill-rule="evenodd"><path d="M0 19V1H12L15 4V10L12 13H4V19ZM4 5V9H11V5Z"/><path d="M20 19V15H31V12H23L20 9V4L23 1H35V5H24V8H32L35 11V16L32 19Z"/><path d="M40 19V1H44V19ZM50 1H54V15H64V19H50ZM69 19V1H73V19Z"/><path d="M79 19V1H83L91 12V1H95V19H91L83 8V19Z"/><path d="M101 19V1H105V8H107L113 1H118L110.5 10 118 19H113L107 12H105V19Z"/></g></svg></h1></header><p>Private multiplayer for StarCraft</p>
-<form action="https://connect.invalid/"><label>Server IP address<input autofocus required autocomplete="off" name="ip" list="previous" placeholder="192.0.2.1 or 192.0.2.1:443" maxlength="21" value="${addresses[0] ?? ''}"></label>
+<form action="https://connect.invalid/"><label>Server address<input autofocus required autocomplete="off" spellcheck="false" name="ip" list="previous" placeholder="server.example.com or 192.0.2.1:443" maxlength="253" value="${addresses[0] ?? ''}"></label>
 <datalist id="previous">${addresses.map(a => '<option value="' + a + '">').join('')}</datalist>
 <button>Connect to server</button><button name="copy" value="1" style="margin-top:8px;background:#241d3a;color:#f2eeff">Copy server address</button><button formnovalidate name="lan" value="1" style="margin-top:18px;background:transparent;border:1px solid #66528d;color:#7ef0ff">Play on LAN</button>
 ${isDev ? '' : `<div id="updates">v${app.getVersion()}<button name="updates" value="1">Check for updates</button></div>`}
@@ -121,13 +122,13 @@ ${isDev ? '' : `<div id="updates">v${app.getVersion()}<button name="updates" val
         resolve({ lan: picker })
         return
       }
-      const origin = serverOrigin(params.get('ip') ?? '')
-      if (!origin) {
-        await status('Enter a valid IPv4 address and optional port.')
+      const address = serverAddress(params.get('ip') ?? '')
+      if (!address) {
+        await status('Enter a server name or an IPv4 address with an optional port.')
         return
       }
       if (params.has('copy')) {
-        await clipboard.writeText(new URL(origin).host)
+        await clipboard.writeText(address)
         await status('Server address copied.')
         return
       }
@@ -135,6 +136,14 @@ ${isDev ? '' : `<div id="updates">v${app.getVersion()}<button name="updates" val
       try {
         const updating = !isDev && params.has('updates')
         await status(updating ? 'Checking for updates…' : 'Checking the server…')
+        const origin = await resolveServerOrigin(address, (url, options) =>
+          net.fetch(url, options),
+        ).catch(() => undefined)
+        if (picker.isDestroyed()) return
+        if (!origin) {
+          await status('Could not look up this server. Check the name or use its IP address.')
+          return
+        }
         const ip = new URL(origin).hostname
         const pin = await privateCertificate(ip)
         const configureTrust = (target: Session) => {
@@ -170,12 +179,11 @@ ${isDev ? '' : `<div id="updates">v${app.getVersion()}<button name="updates" val
           return
         }
         if (picker.isDestroyed()) return
-        const host = new URL(origin).host
         await writeFile(
           file,
           JSON.stringify({
             install,
-            addresses: [host, ...addresses.filter(a => a !== host)].slice(0, 8),
+            addresses: [address, ...addresses.filter(a => a !== address)].slice(0, 8),
           }),
           { mode: 0o600 },
         )

@@ -13,6 +13,10 @@ const contents = Object.assign(new EventEmitter(), {
 })
 const closed = new EventEmitter()
 const fetch = vi.fn<typeof globalThis.fetch>()
+const { lookup, copy } = vi.hoisted(() => ({
+  lookup: vi.fn<typeof globalThis.fetch>(),
+  copy: vi.fn(),
+}))
 const confirm = vi.fn()
 const quit = vi.fn()
 const spawn = vi.fn()
@@ -21,6 +25,8 @@ let directory: string
 vi.mock('electron-is-dev', () => ({ default: false }))
 vi.mock('electron', () => ({
   app: { getPath: () => directory, getVersion: () => '1.0.0', quit: () => quit() },
+  net: { fetch: lookup },
+  clipboard: { writeText: copy },
   BrowserWindow: class {
     webContents = contents
     isDestroyed = () => false
@@ -48,17 +54,25 @@ vi.mock('./unspire-update-manifest', async importOriginal => ({
   }),
 }))
 
-test('the picker can defer and then install an offer without connecting or polling twice', async () => {
+test('an update found by name can be installed by address without connecting or polling twice', async () => {
   directory = await mkdtemp(path.join(tmpdir(), 'psilink-picker-'))
   const picker = chooseServer(new ManualUpdateChecks())
   try {
     await vi.waitFor(() => expect(contents.listenerCount('will-navigate')).toBe(1))
-    const submit = () =>
+    const submit = (address: string) =>
       contents.emit(
         'will-navigate',
         { preventDefault: vi.fn() },
-        'https://connect.invalid/?ip=192.0.2.1&updates=1',
+        `https://connect.invalid/?ip=${address}&updates=1`,
       )
+    contents.emit(
+      'will-navigate',
+      { preventDefault: vi.fn() },
+      'https://connect.invalid/?ip=Server.Example.com&copy=1',
+    )
+    await vi.waitFor(() => expect(copy).toHaveBeenCalledWith('server.example.com'))
+    expect(lookup).not.toHaveBeenCalled()
+    lookup.mockImplementation(async () => new Response('192.0.2.1:15443'))
     fetch
       .mockResolvedValueOnce(new Response('manifest'))
       .mockResolvedValueOnce(new Response('installer'))
@@ -69,15 +83,16 @@ test('the picker can defer and then install an offer without connecting or polli
       return child
     })
 
-    submit()
+    submit('server.example.com')
     await vi.waitFor(() => expect(confirm).toHaveBeenCalledOnce())
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(spawn).not.toHaveBeenCalled()
-    submit()
+    submit('192.0.2.1:15443')
     await vi.waitFor(() => expect(quit).toHaveBeenCalledOnce())
+    expect(lookup).toHaveBeenCalledOnce()
     expect(fetch.mock.calls.map(([url]) => url)).toEqual([
-      'https://192.0.2.1/updates/update.json',
-      'https://192.0.2.1/updates/Unspire-setup-1.0.1.exe',
+      'https://192.0.2.1:15443/updates/update.json',
+      'https://192.0.2.1:15443/updates/Unspire-setup-1.0.1.exe',
     ])
     expect(spawn).toHaveBeenCalledOnce()
     const script = await readFile(path.join(directory, 'unspire-update', 'install.cmd'), 'utf8')

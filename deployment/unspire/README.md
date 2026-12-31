@@ -17,7 +17,7 @@ Discovery uses IPv4 multicast and broadcast on UDP 43762. Lobby and map traffic 
 ## Play
 
 1. Download **PsiLink-Windows** or **PsiLink-Linux** from the same successful [launcher workflow](../../.github/workflows/unspire.yml) run on the `rallyroom` branch. Extract the archive. On Linux, follow the [Battle.net setup steps](../../tools/linux/README.md). The installer replaces an existing RallyRoom installation and keeps its settings, saved servers and certificate files. The automated build is unsigned. Windows application control may prevent installation or game launch. Keep Windows security enabled.
-2. Open the app, enter the operator's IPv4 address and connect over HTTPS. Use **Copy server address** to share the address privately. The launcher saves up to eight successful addresses on this PC. Accounts are kept separate by server.
+2. Open the app and enter the server name your host gave you, such as `play.example.com`. An IPv4 address with an optional port still works. Use **Copy server address** to share the name or address privately. The launcher saves up to eight successful addresses on this PC.
 3. Create an account with a one-use invitation. The operator should create the first account, which has permission to grant administrative rights. A lobby join code and a registration invitation serve different purposes.
 4. Host a custom lobby. Choose a map that everyone has permission to use. The map picker and enlarged preview show playable slots for the selected game type and dimensions in tiles. The countdown shows the map image. Add players or computers and choose the usual match options. Use **Gameplay enhancements** when hosting or editing the lobby. Use Map Settings games keep the original controls.
 5. **Casual** enables the wider view, 48-unit selection, multiple buildings, extended control groups, shortcuts and recovery options. **Disable all** selects **Classic**. Check individual options or set a limit from 12 to 48 to customize the lobby. **Save preset** stores one custom preset locally. The host decides what is available to everyone.
@@ -90,6 +90,20 @@ Set `LAN_IPV4` to a local IPv4 address assigned to the server. Bootstrap runs on
 ### Direct Internet access
 
 Use a reachable public IPv4 address. If the server is behind a router, forward **TCP 443** and **UDP 14900** to its fixed LAN address. These are the gateway and the game relay. Keep the database, coordinator and monitoring ports private. Carrier-grade NAT requires arranging a reachable public address with the ISP. Clients on the same LAN as the server need a router that permits connections to its public address from inside.
+
+#### Give players a server name
+
+Serve a plain text file at `https://play.example.com/.well-known/psilink` using your own
+domain and a publicly trusted certificate. Return HTTP 200 without a redirect. The file
+contains one public IPv4 address with an optional TCP port, for example `192.0.2.1:15443`.
+The default port is 443. Keep the file under 64 bytes. Anyone who can read the file can
+see the address. Keep credentials and invitations out of it.
+
+Players enter just `play.example.com`. The launcher looks up the address before connecting or
+checking for updates. DNS alone does not supply the file. Keep the game gateway, certificate
+and UDP relay configured as usual. The launcher checks the gateway certificate against the
+IP and uses the same account session as a direct connection to that IP and port. For a LAN
+address or an older launcher, enter the numeric address directly.
 
 #### Option A — PsiLink authority
 
