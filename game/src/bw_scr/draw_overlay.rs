@@ -570,7 +570,7 @@ pub const OVERLAY_DRAW_LAYER: u16 = 0x6100;
 pub const SOFTWARE_CURSOR_DRAW_LAYER: u16 = OVERLAY_DRAW_LAYER + 0x100;
 
 /// The id of the control in BW's minimap dialog that the map itself is drawn in.
-const MINIMAP_MAP_CONTROL: i16 = 1;
+pub(super) const MINIMAP_MAP_CONTROL: i16 = 1;
 
 impl OverlayState {
     pub fn new() -> OverlayState {

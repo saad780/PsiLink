@@ -167,6 +167,26 @@ struct HitArea {
 }
 
 impl HitArea {
+    /// The minimap layer is fitted to the left edge by `fit_hud`, even when
+    /// the rest of the console is hidden for a replay or live observer.
+    fn watcher_minimap(rect: bw::Rect, [w, h]: [u32; 2], height: f32) -> Option<Self> {
+        if w == 0 || h == 0 || rect.right <= rect.left || rect.bottom <= rect.top {
+            return None;
+        }
+        let width = 480.0 * w as f32 / h as f32;
+        let l = f32::from(rect.left) / width;
+        let r = f32::from(rect.right) / width;
+        let b = 1.0 - f32::from(rect.bottom) / 480.0;
+        let t = 1.0 - f32::from(rect.top) / 480.0;
+        let place = fit_to_view(0.0, height);
+        let [left, bottom] = place.to_screen([l, b]);
+        let [right, top] = place.to_screen([r, t]);
+        Some(Self {
+            shown: [left, bottom, right, top],
+            console: [l, b, r, t],
+        })
+    }
+
     fn to_console(self, [x, y]: [f32; 2]) -> [f32; 2] {
         let [left, bottom, right, top] = self.shown;
         let [l, b, r, t] = self.console;
@@ -1646,6 +1666,7 @@ pub unsafe fn fit_hud(
 /// What the cursor mapping knows of the screen, as of the last frame drawn.
 struct CursorMap {
     layout: Option<Layout>,
+    watcher_minimap: Option<HitArea>,
     held: Option<Drag>,
     height: f32,
     menu: bool,
@@ -1656,6 +1677,14 @@ struct CursorMap {
 }
 
 impl CursorMap {
+    fn hit_at(&self, [x, y]: [f32; 2]) -> Option<Hit> {
+        if let Some(layout) = &self.layout {
+            return layout.hit_at([x, y]);
+        }
+        let [l, b, r, t] = self.watcher_minimap?.shown;
+        ((l..r).contains(&x) && (b..t).contains(&y)).then_some(Hit::Element(MINIMAP))
+    }
+
     /// The rect positions are shares of, `[left, top, width, height]` in screen pixels: the part
     /// of the window the game is shown in, or with SC:R's mouse scaling, the box in the middle of
     /// the window that the game keeps the cursor in.
@@ -1729,6 +1758,7 @@ fn shown_part([left, top, right, bottom]: [i32; 4], ui_size: [u32; 2]) -> [i32; 
 /// of the game's UI target, which has the shape of the part of the window the game is shown in.
 pub fn set_cursor_layout(
     layout: Option<Layout>,
+    watcher_minimap: Option<bw::Rect>,
     ui_size: [u32; 2],
     height: f32,
     menu: bool,
@@ -1745,12 +1775,21 @@ pub fn set_cursor_layout(
             }
         });
     let split = layout.is_some();
+    let watcher_minimap =
+        watcher_minimap.and_then(|r| HitArea::watcher_minimap(r, ui_size, height));
     let mut cursor = CURSOR_MAP.lock();
-    let held = cursor.as_ref().filter(|_| split).and_then(|m| m.held);
+    let held = cursor
+        .as_ref()
+        .filter(|m| {
+            (split && m.layout.is_some())
+                || (watcher_minimap.is_some() && m.watcher_minimap.is_some())
+        })
+        .and_then(|m| m.held);
     let map = window
         .filter(|_| split || height < 1.0)
         .map(|window| CursorMap {
             layout,
+            watcher_minimap,
             held,
             window,
             height,
@@ -1758,7 +1797,7 @@ pub fn set_cursor_layout(
             scaled,
         });
     ACTIVE.store(split && map.is_some(), Ordering::Relaxed);
-    if !split || map.is_none() {
+    if (!split && watcher_minimap.is_none()) || map.is_none() {
         MOVED.store(false, Ordering::Relaxed);
     }
     *cursor = map;
@@ -1789,10 +1828,10 @@ pub fn press_pointer([x, y]: [f32; 2]) -> bool {
     let Some(map) = cursor.as_mut() else {
         return false;
     };
-    let Some(layout) = map.layout.as_ref() else {
+    if map.layout.is_none() && map.watcher_minimap.is_none() {
         return false;
-    };
-    let hit = layout.hit_at([x, 1.0 - y * layout.view_height]);
+    }
+    let hit = map.hit_at([x, 1.0 - y * map.height]);
     map.held = Some(hit.map_or(Drag::Map, Drag::Console));
     MOVED.store(hit.is_some(), Ordering::Relaxed);
     hit.is_some()
@@ -1824,7 +1863,7 @@ pub fn map_cursor(x: &mut i32, y: &mut i32) {
     let view = [at[0], 1.0 - (1.0 - at[1]) * map.height];
     let hit = match map.held {
         Some(drag) => drag.hit(),
-        None => map.layout.as_ref().and_then(|layout| layout.hit_at(view)),
+        None => map.hit_at(view),
     };
     MOVED.store(hit.is_some(), Ordering::Relaxed);
     if let Some(Hit::Element(element)) = hit {
@@ -1832,6 +1871,8 @@ pub fn map_cursor(x: &mut i32, y: &mut i32) {
     }
     let [cx, cy] = if let (Some(hit), Some(layout)) = (hit, &map.layout) {
         layout.to_console_hit(hit, view)
+    } else if let (Some(_), Some(minimap)) = (hit, map.watcher_minimap) {
+        minimap.to_console(view)
     } else if map.height < 1.0 && map.menu {
         [(at[0] - 0.5) / map.height + 0.5, at[1]]
     } else if map.height < 1.0 {
@@ -1871,29 +1912,36 @@ impl CursorMap {
         if !(l < r && b < t) {
             return None;
         }
+        let center = [(l + r) / 2.0, (b + t) / 2.0];
         let element = self.layout.as_ref().and_then(|layout| {
-            let element = layout.console_element_at([(l + r) / 2.0, (b + t) / 2.0])?;
+            let element = layout.console_element_at(center)?;
             Some((layout, element))
+        });
+        let minimap = self.watcher_minimap.filter(|map| {
+            let [l, b, r, t] = map.console;
+            (l..r).contains(&center[0]) && (b..t).contains(&center[1])
         });
         if element.is_none() && self.height >= 1.0 {
             // Outside the console's pieces, all of the game's screen is shown where it has it.
             return None;
         }
         // Shares of the shown area, up from the bottom.
-        let shown = |point: [f32; 2]| match element {
-            Some((layout, element)) => {
+        let shown = |point: [f32; 2]| match (element, minimap) {
+            (Some((layout, element)), _) => {
                 let [x, y] = layout.console_to_shown(element, point);
                 [x, 1.0 - (1.0 - y) / self.height]
             }
-            // Menus are shown where the game has them, in the middle of a wider window.
-            None if self.height < 1.0 && self.menu => {
-                [(point[0] - 0.5) * self.height + 0.5, point[1]]
+            (_, Some(map)) => {
+                let [x, y] = map.to_shown(point);
+                [x, 1.0 - (1.0 - y) / self.height]
             }
-            None => [point[0], 1.0 - (1.0 - point[1]) / self.height],
+            // Menus are shown where the game has them, in the middle of a wider window.
+            _ if self.height < 1.0 && self.menu => [(point[0] - 0.5) * self.height + 0.5, point[1]],
+            _ => [point[0], 1.0 - (1.0 - point[1]) / self.height],
         };
         let [mut x0, mut y1] = shown([l, t]);
         let [mut x1, mut y0] = shown([r, b]);
-        if element.is_none() {
+        if element.is_none() && minimap.is_none() {
             // All of the game's screen, across or down, is all of what is shown.
             let all = |from: f32, to: f32| from <= 0.002 && to >= 0.998;
             if all(l, r) {
@@ -1959,14 +2007,26 @@ pub unsafe fn place_software_cursor(
 /// The dialogs whose pointer events the split console keeps from the game while the cursor isn't
 /// over one of the console's controls: those of the console, and those covering its art.
 pub fn holds_back_pointer(dialog_name: &str) -> bool {
-    active()
-        && !cursor_in_console()
-        && (dialog_piece(dialog_name).is_some() || dialog_name == FLUFF_DIALOG)
+    if cursor_in_console() {
+        return false;
+    }
+    if active() {
+        return dialog_piece(dialog_name).is_some() || dialog_name == FLUFF_DIALOG;
+    }
+    // Terrain projected into the minimap's original position is still terrain.
+    dialog_name == console::MINIMAP_DIALOG
+        && CURSOR_MAP
+            .lock()
+            .as_ref()
+            .is_some_and(|map| map.watcher_minimap.is_some())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // A press and the cursor reads through its release share one process-wide cursor map.
+    static CURSOR_TEST: Mutex<()> = Mutex::new(());
 
     #[test]
     fn split_clock_leaves_the_apm_count_and_console_art_alone() {
@@ -1981,11 +2041,13 @@ mod tests {
 
     #[test]
     fn a_map_drag_stays_on_the_map_through_release_over_the_console() {
+        let _guard = CURSOR_TEST.lock();
         for scaled in [false, true] {
             let mut layout = layout(Race::Protoss, 70, 853.0, &areas(), None).unwrap();
             layout.fit_to_view(0.5);
             *CURSOR_MAP.lock() = Some(CursorMap {
                 layout: Some(layout),
+                watcher_minimap: None,
                 window: [0, 0, 3200, 900],
                 height: 0.5,
                 menu: false,
@@ -2008,6 +2070,81 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_replay_minimap_takes_clicks_and_drags_only_on_the_visible_map() {
+        let _guard = CURSOR_TEST.lock();
+        // The 96-unit control of a smaller map, inset in the 128-unit minimap square.
+        let control = rect(22, 364, 118, 460);
+        for (w, scaled, first, second, native, shown) in [
+            (
+                2150,
+                false,
+                [71, 724],
+                [193, 832],
+                [316, 683, 496, 863],
+                [41, 683, 221, 863],
+            ),
+            (
+                3200,
+                false,
+                [71, 724],
+                [193, 832],
+                [841, 683, 1021, 863],
+                [41, 683, 221, 863],
+            ),
+            // Mouse scaling keeps the OS pointer in the central 853 x 480 box.
+            (
+                3200,
+                true,
+                [1192, 596],
+                [1225, 654],
+                [1195, 574, 1291, 670],
+                [1184, 574, 1232, 670],
+            ),
+        ] {
+            let height = 1600.0 / w as f32;
+            let map = CursorMap {
+                layout: None,
+                watcher_minimap: HitArea::watcher_minimap(control, [1920, 1080], height),
+                held: None,
+                height,
+                menu: false,
+                scaled,
+                window: [0, 0, w, 900],
+            };
+            let [left, top, width, height] = map.area().unwrap();
+            let press = |[x, y]: [i32; 2]| {
+                press_pointer([(x as f32 - left) / width, (y as f32 - top) / height])
+            };
+            *CURSOR_MAP.lock() = Some(map);
+            assert!(press(first));
+            assert_eq!(shown_clip(native), Some(shown));
+            assert!(!holds_back_pointer(console::MINIMAP_DIALOG));
+            for [mut x, mut y] in [first, second, first] {
+                let expected = if scaled {
+                    1173 + (x - 1173) * 2
+                } else {
+                    x + (w - 1600) / 2
+                };
+                let row = y;
+                map_cursor(&mut x, &mut y);
+                assert_eq!([x, y], [expected, row]);
+            }
+            release_pointer();
+            // The frame and the terrain beside the map must not start a minimap drag.
+            assert!(!press([first[0], shown[1] - 5]));
+            release_pointer();
+            assert!(!press([shown[2] + 5, second[1]]));
+            let [mut x, mut y] = first;
+            map_cursor(&mut x, &mut y);
+            assert!(holds_back_pointer(console::MINIMAP_DIALOG));
+            release_pointer();
+            *CURSOR_MAP.lock() = None;
+            MOVED.store(false, Ordering::Relaxed);
+            LAST_ELEMENT.store(u8::MAX, Ordering::Relaxed);
+        }
+    }
+
     /// A cursor map over a window at the screen's origin, with the console's own art for Zerg at
     /// 70%.
     fn cursor_map(window: [i32; 2], height: f32, menu: bool, scaled: bool) -> CursorMap {
@@ -2017,6 +2154,7 @@ mod tests {
         }
         CursorMap {
             layout: Some(layout),
+            watcher_minimap: None,
             held: None,
             height,
             menu,

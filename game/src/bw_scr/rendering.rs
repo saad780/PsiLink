@@ -1098,9 +1098,23 @@ impl BwScr {
             } else {
                 [(*ui_target).width, (*ui_target).height]
             };
-            let menu = first_dialog.is_some_and(|d| d.as_control().string() != "Minimap");
+            let menu = first_dialog
+                .is_some_and(|d| d.as_control().string() != super::console::MINIMAP_DIALOG);
+            // A watcher keeps the map control without the split console. Its inset and
+            // size depend on the replay's map. The header above it belongs to the overlay.
+            let watcher_minimap =
+                if view_height < 1.0 && self.console_hidden() && !menu && !self.minimap_hidden() {
+                    first_dialog
+                        .filter(|d| !d.as_control().is_hidden())
+                        .and_then(|d| d.child_by_id(draw_overlay::MINIMAP_MAP_CONTROL))
+                        .filter(|map| !map.is_hidden())
+                        .map(|map| map.screen_coords())
+                } else {
+                    None
+                };
             split_hud::set_cursor_layout(
                 layout,
+                watcher_minimap,
                 ui_size,
                 view_height,
                 menu,
