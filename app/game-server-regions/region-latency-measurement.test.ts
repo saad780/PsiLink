@@ -46,11 +46,15 @@ interface UdpEcho {
 }
 
 /** Starts a loopback UDP echo server: whatever it receives, it sends back verbatim. */
-function startUdpEcho(delayMs = 0, corrupt = false): Promise<UdpEcho> {
+function startUdpEcho(delayMs = 0, corrupt = false, dropAttempt = 0): Promise<UdpEcho> {
   const socket = dgram.createSocket('udp4')
+  let attempt = 0
   socket.on('message', (msg, rinfo) => {
+    if (++attempt === dropAttempt) return
     const reply = corrupt ? Buffer.concat([msg.subarray(1), Buffer.from([0])]) : msg
-    setTimeout(() => socket.send(reply, rinfo.port, rinfo.address), delayMs)
+    const send = () => socket.send(reply, rinfo.port, rinfo.address)
+    if (delayMs) setTimeout(send, delayMs)
+    else send()
   })
   return new Promise(resolve => {
     socket.bind(0, '127.0.0.1', () => {
@@ -194,6 +198,21 @@ describe('measureRegionLatency', () => {
     expect(result?.rttMs).toBeGreaterThanOrEqual(0)
   })
 
+  it.each([1, 3, 5])('keeps using UDP when probe %i is lost and the rest arrive', async lost => {
+    echo = await startUdpEcho(0, false, lost)
+    tcp = await startTcpAcceptClose()
+    const result = await measureRegionLatency(
+      {
+        id: makeGameServerRegionId('test-region'),
+        displayName: 'Test Region',
+        beacon: `127.0.0.1:${echo.port}`,
+        fallback: `127.0.0.1:${tcp.port}`,
+      },
+      { ...FAST_OPTIONS, attempts: 5, attemptTimeoutMs: 500 },
+    )
+    expect(result?.source).toBe('beacon')
+  })
+
   it('falls back to TCP-connect time when every beacon attempt fails', async () => {
     const deadBeaconPort = await getDeadUdpPort()
     tcp = await startTcpAcceptClose()
@@ -213,11 +232,7 @@ describe('measureRegionLatency', () => {
   })
 
   it('completes the TCP fallback without waiting out every silent beacon attempt', async () => {
-    // A UDP-blocked network drops beacon datagrams silently (no ICMP), so every attempt runs its
-    // full timeout. The fallback must start after a single attempt's head start and win the race
-    // well before the whole beacon sequence exhausts -- otherwise the region resolver's
-    // queue-time budget elapses first and the player's first Auto queue goes regionless despite
-    // a measurable region.
+    // Space attempts far apart to distinguish the fallback deadline from the last UDP timeout.
     const silent = dgram.createSocket('udp4')
     await new Promise<void>(resolve => silent.bind(0, '127.0.0.1', () => resolve()))
     const silentPort = (silent.address() as net.AddressInfo).port
@@ -232,13 +247,12 @@ describe('measureRegionLatency', () => {
           beacon: `127.0.0.1:${silentPort}`,
           fallback: `127.0.0.1:${tcp.port}`,
         },
-        FAST_OPTIONS,
+        { ...FAST_OPTIONS, attemptSpacingMs: 250 },
       )
       const elapsed = Date.now() - start
 
       expect(result?.source).toBe('fallback')
-      // One attempt timeout (200ms) of head start plus a loopback TCP connect -- far under the
-      // full silent beacon sequence (3 x 200ms of timeouts plus spacing).
+      // The last UDP probe would time out after 700ms.
       expect(elapsed).toBeLessThan(500)
     } finally {
       await new Promise<void>(resolve => silent.close(() => resolve()))
@@ -303,7 +317,6 @@ describe('measureRegionLatency', () => {
       const elapsed = Date.now() - start
 
       expect(result).toBeUndefined()
-      // Well under the silent beacon sequence (3 x 200ms of timeouts plus spacing).
       expect(elapsed).toBeLessThan(200)
     } finally {
       await new Promise<void>(resolve => silent.close(() => resolve()))

@@ -326,6 +326,11 @@ export class ActiveGameManager extends EventEmitter<ActiveGameManagerEvents> {
     return game ? reportedStatus(game) : null
   }
 
+  /** Updating or switching modes closes the launcher, including any watch-only replays. */
+  hasRunningGames(): boolean {
+    return !!this.activeGame || this.watchOnlyGames.size > 0 || this.runningGameExits.size > 0
+  }
+
   /** Returns the tracked game (participating or watch-only) with the specified ID, if any. */
   private gameFor(gameId: string): ActiveGameInfo | undefined {
     return this.activeGame?.id === gameId ? this.activeGame : this.watchOnlyGames.get(gameId)

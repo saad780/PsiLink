@@ -1,6 +1,5 @@
 import { app } from 'electron'
 import fs from 'fs'
-import { mkdirp } from 'mkdirp'
 import path from 'path'
 import { APP_LOG_ROLLOVER_BYTES } from './log-paths'
 
@@ -50,7 +49,7 @@ class Logger {
 
     this.options.logLevels.push('system')
 
-    mkdirp.sync(path.dirname(this.filename), 0o777)
+    fs.mkdirSync(path.dirname(this.filename), { recursive: true })
 
     let stats
     try {

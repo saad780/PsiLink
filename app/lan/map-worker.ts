@@ -5,7 +5,7 @@ import createScmExtractor from 'scm-extractor'
 
 async function inspect(bytes: Uint8Array) {
   const stream = createScmExtractor()
-  stream.end(Buffer.from(bytes))
+  stream.end(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength))
   const chunks: Buffer[] = []
   let size = 0
   for await (const part of stream) {

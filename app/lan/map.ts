@@ -39,6 +39,23 @@ export async function prepareMap(
   const hash = mapHash(bytes, format)
   if (expected !== undefined && hash !== expected)
     throw new Error('Map verification failed. Rejoin to retry.')
+  const map = await inspectMap(bytes, format, hash)
+  // Guests request bytes only after a cache miss. Hosts may have picked a map they already have.
+  if (expected === undefined && (await readCachedBytes(store, hash, format))) return map
+
+  const file = store.getPath(hash, format)
+  await mkdir(path.dirname(file), { recursive: true })
+  const tmp = file + '.' + randomUUID()
+  try {
+    await writeFile(tmp, bytes, { flag: 'wx' })
+    await rename(tmp, file)
+  } finally {
+    await unlink(tmp).catch(() => {})
+  }
+  return map
+}
+
+async function inspectMap(bytes: Buffer, format: MapExtension, hash: string): Promise<LanMap> {
   const info = await new Promise<Omit<LanMap, 'format' | 'hash'>>((resolve, reject) => {
     const worker = new Worker(path.join(__dirname, 'lan-map.js'), {
       workerData: bytes,
@@ -60,22 +77,16 @@ export async function prepareMap(
       fail()
     })
   })
-  const file = store.getPath(hash, format)
-  if ((await cachedMap(store, hash, format)) === undefined) {
-    await mkdir(path.dirname(file), { recursive: true })
-    const tmp = file + '.' + randomUUID()
-    try {
-      await writeFile(tmp, bytes, { flag: 'wx' })
-      await rename(tmp, file)
-    } finally {
-      await unlink(tmp).catch(() => {})
-    }
-  }
   return { ...info, format, hash }
 }
 
-export async function cachedMap(store: MapStore, hash: string, format: MapExtension) {
+async function readCachedBytes(store: MapStore, hash: string, format: MapExtension) {
   if (!/^[a-f0-9]{64}$/.test(hash) || (format !== 'scm' && format !== 'scx')) return undefined
   const bytes = await readLocalMap(store.getPath(hash, format)).catch(() => undefined)
   return bytes && mapHash(bytes, format) === hash ? bytes : undefined
+}
+
+export async function cachedMap(store: MapStore, hash: string, format: MapExtension) {
+  const bytes = await readCachedBytes(store, hash, format)
+  return bytes && inspectMap(bytes, format, hash)
 }

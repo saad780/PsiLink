@@ -229,7 +229,6 @@ export function UpdateDialog({
   onUpdate,
 }: UpdateDialogProps) {
   const { t } = useTranslation()
-  const busy = phase === 'downloading' || phase === 'installing'
 
   let title: string
   let content: React.ReactNode
@@ -317,7 +316,7 @@ export function UpdateDialog({
             ? t('clientUpdate.prompt.retry', 'Try again')
             : t('clientUpdate.prompt.updateNow', 'Update now')
         }
-        disabled={busy || inGame}
+        disabled={inGame}
         onClick={onUpdate}
       />,
     )

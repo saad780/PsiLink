@@ -855,8 +855,10 @@ function setupIpc(localSettings: LocalSettingsManager, scrSettings: ScrSettingsM
     })
     .on('gameProcessEnded', gameId => {
       gameWindowMinimizer.gameEnded(gameId)
+      updater?.gameStateChanged()
     })
     .on('gameStatus', status => {
+      if (status.state === 'launching') updater?.gameStateChanged()
       TypedIpcSender.from(mainWindow?.webContents).send('activeGameStatus', status)
     })
     .on('battleNetLaunchFailed', (gameId, reason) => {
@@ -1666,7 +1668,7 @@ async function startRallyRoom() {
         mainWindow,
         () => quitApp('tray menu'),
         () => {
-          if (container.resolve(ActiveGameManager).getStatus()) {
+          if (container.resolve(ActiveGameManager).hasRunningGames()) {
             bringWindowForward()
             return
           }
@@ -1681,10 +1683,7 @@ async function startRallyRoom() {
         updater = new UnspireUpdater({
           origin: process.env.SB_SERVER,
           session: currentSession(),
-          inGame: () => {
-            const state = activeGameManager.getStatus()?.state
-            return state !== undefined && state !== 'finished' && state !== 'error'
-          },
+          inGame: () => activeGameManager.hasRunningGames(),
           publish: state =>
             TypedIpcSender.from(mainWindow?.webContents).send('updaterState', state),
           quit: quitApp,

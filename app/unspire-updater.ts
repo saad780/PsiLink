@@ -1,11 +1,10 @@
 import { app, Session } from 'electron'
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { createWriteStream } from 'node:fs'
-import { mkdir, rename, rm, writeFile } from 'node:fs/promises'
+import { once } from 'node:events'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { Readable } from 'node:stream'
-import { pipeline } from 'node:stream/promises'
 import type { ReadableStream as WebReadableStream } from 'node:stream/web'
 import { getErrorStack } from '../common/errors'
 import {
@@ -13,6 +12,7 @@ import {
   UnspireUpdateProgress,
   UnspireUpdateState,
 } from '../common/unspire-update'
+import { downloadVerifiedFile, hasVerifiedFile } from './download-file'
 import logger from './logger'
 import { installScript } from './unspire-install-script'
 import { isNewerVersion, readUpdateManifest, UpdateManifest } from './unspire-update-manifest'
@@ -22,6 +22,18 @@ const CHECK_INTERVAL_MS = 30 * 60 * 1000
 const PROGRESS_INTERVAL_MS = 250
 /** The signed manifest is a few hundred bytes; anything much larger isn't one. */
 const MAX_MANIFEST_BYTES = 64 * 1024
+
+async function readManifest(reply: Response) {
+  if (!reply.body) return undefined
+  const chunks: Buffer[] = []
+  let size = 0
+  for await (const chunk of Readable.fromWeb(reply.body as WebReadableStream<Uint8Array>)) {
+    size += chunk.length
+    if (size > MAX_MANIFEST_BYTES) throw new Error('Update manifest exceeds size limit')
+    chunks.push(chunk)
+  }
+  return readUpdateManifest(Buffer.concat(chunks).toString())
+}
 
 export interface UnspireUpdaterOptions {
   /** The origin of the server PsiLink connected to, which offers updates at /updates/. */
@@ -48,16 +60,15 @@ export class UnspireUpdater {
   private manifest: UpdateManifest | undefined
   private phase: UnspireUpdatePhase = 'none'
   private progress: UnspireUpdateProgress | undefined
-  /** The downloaded installer, once it has matched the signed manifest. */
-  private installer: string | undefined
+  private cleanup?: Promise<void>
   private checking = false
 
   constructor(private readonly options: UnspireUpdaterOptions) {}
 
   start() {
     // An installed update leaves its installer behind, since it ran from there while PsiLink was
-    // closed. Clearing it here can't race a download: none starts before the first check.
-    rm(updateDir(), { recursive: true, force: true }).catch(err => {
+    // closed. Wait for cleanup before writing a download into the same directory.
+    this.cleanup = rm(updateDir(), { recursive: true, force: true }).catch(err => {
       logger.warning(`Couldn't remove an earlier update download: ${getErrorStack(err)}`)
     })
     const check = () => {
@@ -83,8 +94,16 @@ export class UnspireUpdater {
     this.options.publish(this.state())
   }
 
+  gameStateChanged() {
+    if (this.manifest) this.publishState()
+  }
+
+  private get busy() {
+    return this.phase === 'downloading' || this.phase === 'installing'
+  }
+
   async check() {
-    if (this.checking || this.phase === 'downloading' || this.phase === 'installing') return
+    if (this.checking || this.busy) return
     this.checking = true
     try {
       const reply = await this.options.session.fetch(this.options.origin + '/updates/update.json', {
@@ -92,21 +111,32 @@ export class UnspireUpdater {
         redirect: 'error',
         signal: AbortSignal.timeout(15_000),
       })
-      if (reply.status === 404) return
-      if (!reply.ok) throw new Error(`HTTP ${reply.status}`)
-      const body = await reply.text()
-      const manifest = body.length <= MAX_MANIFEST_BYTES ? readUpdateManifest(body) : undefined
+      if (!reply.ok) {
+        await reply.body?.cancel()
+        if (reply.status === 404) return
+        throw new Error(`HTTP ${reply.status}`)
+      }
+      const manifest = await readManifest(reply)
+      // A player can accept the current offer while a periodic check is still in flight.
+      if (this.busy) return
       if (!manifest) {
         logger.warning('Ignoring an update manifest the PsiLink release key did not sign')
         return
       }
       if (!isNewerVersion(manifest.version, app.getVersion())) return
-      if (manifest.version === this.manifest?.version && manifest.sha512 === this.manifest.sha512) {
+      if (
+        manifest.version === this.manifest?.version &&
+        manifest.sha512 === this.manifest.sha512 &&
+        manifest.size === this.manifest.size
+      ) {
+        if (manifest.required !== this.manifest.required) {
+          this.manifest = manifest
+          this.publishState()
+        }
         return
       }
       logger.info(`PsiLink ${manifest.version} is available`)
       this.manifest = manifest
-      this.installer = undefined
       this.phase = 'available'
       this.progress = undefined
       this.publishState()
@@ -120,23 +150,33 @@ export class UnspireUpdater {
   /** Downloads the update if it isn't yet, then installs it, unless a game is running. */
   async install() {
     const manifest = this.manifest
-    if (!manifest || this.phase === 'downloading' || this.phase === 'installing') return
+    if (!manifest || this.busy) return
     if (this.options.inGame()) {
       this.publishState()
       return
     }
     try {
-      const installer = this.installer ?? (await this.download(manifest))
+      const installer = await this.download(manifest)
+      const script = path.join(path.dirname(installer), 'install.cmd')
+      await writeFile(script, installScript(installer, process.execPath, process.argv.slice(1)))
+      this.progress = undefined
+      // Recheck after all file I/O, immediately before starting the installer.
       if (this.options.inGame()) {
         this.phase = 'available'
-        this.progress = undefined
         this.publishState()
         return
       }
       this.phase = 'installing'
-      this.progress = undefined
       this.publishState()
-      await this.run(manifest, installer)
+      logger.info(`Installing PsiLink ${manifest.version} and starting it again`)
+      const child = spawn(process.env.ComSpec ?? 'cmd.exe', ['/d', '/c', script], {
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: true,
+      })
+      await once(child, 'spawn')
+      child.unref()
+      this.options.quit(`installing PsiLink ${manifest.version}`)
     } catch (err) {
       logger.error(`Updating PsiLink to ${manifest.version} failed: ${getErrorStack(err)}`)
       this.phase = 'error'
@@ -150,30 +190,31 @@ export class UnspireUpdater {
     this.progress = { bytesTransferred: 0, totalBytes: manifest.size, bytesPerSecond: 0 }
     this.publishState()
 
+    await this.cleanup
     const dir = updateDir()
+    const file = {
+      destination: path.join(dir, manifest.file),
+      size: { exact: manifest.size },
+      createHash: () => createHash('sha512'),
+      expectedHash: manifest.sha512,
+      encoding: 'base64',
+    } as const
+    // A game may have started during the download. Verify the file again on a later install.
+    if (await hasVerifiedFile(file)) return file.destination
     await rm(dir, { recursive: true, force: true })
     await mkdir(dir, { recursive: true })
-    const partial = path.join(dir, manifest.file + '.partial')
-    const reply = await this.options.session.fetch(
-      this.options.origin + '/updates/' + encodeURIComponent(manifest.file),
-      { cache: 'no-store', redirect: 'error' },
-    )
-    if (!reply.ok || !reply.body) throw new Error(`HTTP ${reply.status}`)
-
-    const hash = createHash('sha512')
     const started = Date.now()
-    let received = 0
     let reported = 0
-    const source = Readable.fromWeb(reply.body as WebReadableStream<Uint8Array>)
-    source.on('data', (chunk: Buffer) => {
-      received += chunk.length
-      if (received > manifest.size) {
-        source.destroy(new Error('The download is larger than the signed release'))
-        return
-      }
-      hash.update(chunk)
-      const now = Date.now()
-      if (now - reported >= PROGRESS_INTERVAL_MS) {
+    const reply = await downloadVerifiedFile({
+      ...file,
+      request: signal =>
+        this.options.session.fetch(
+          this.options.origin + '/updates/' + encodeURIComponent(manifest.file),
+          { cache: 'no-store', redirect: 'error', signal },
+        ),
+      progress: received => {
+        const now = Date.now()
+        if (now - reported < PROGRESS_INTERVAL_MS) return
         reported = now
         this.progress = {
           bytesTransferred: received,
@@ -181,27 +222,9 @@ export class UnspireUpdater {
           bytesPerSecond: received / Math.max((now - started) / 1000, 0.001),
         }
         this.publishState()
-      }
+      },
     })
-    await pipeline(source, createWriteStream(partial))
-    if (received !== manifest.size || hash.digest('base64') !== manifest.sha512) {
-      throw new Error('The download does not match the signed release')
-    }
-    const installer = path.join(dir, manifest.file)
-    await rename(partial, installer)
-    this.installer = installer
-    return installer
-  }
-
-  private async run(manifest: UpdateManifest, installer: string) {
-    const script = path.join(path.dirname(installer), 'install.cmd')
-    await writeFile(script, installScript(installer, process.execPath, process.argv.slice(1)))
-    logger.info(`Installing PsiLink ${manifest.version} and starting it again`)
-    spawn(process.env.ComSpec ?? 'cmd.exe', ['/d', '/c', script], {
-      detached: true,
-      stdio: 'ignore',
-      windowsHide: true,
-    }).unref()
-    this.options.quit(`installing PsiLink ${manifest.version}`)
+    if (!reply.ok) throw new Error(`HTTP ${reply.status}`)
+    return file.destination
   }
 }

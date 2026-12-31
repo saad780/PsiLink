@@ -11,6 +11,8 @@ import {
 } from './region-latency-manager'
 import { GameServerRegionList } from './region-list'
 
+vi.mock('../user-data-path', () => ({ getUserDataPath: () => os.tmpdir() }))
+
 const REGION_A = {
   id: makeGameServerRegionId('region-a'),
   displayName: 'Region A',
@@ -70,6 +72,53 @@ describe('RegionLatencyManager', () => {
     managers.push(manager)
     return manager
   }
+
+  it('isolates the persisted latency table of each private server', async () => {
+    const manager = makeManager()
+    try {
+      vi.stubEnv('SB_SESSION', 'a'.repeat(24))
+      const first = await manager.persistFilePath()
+      vi.stubEnv('SB_SESSION', 'b'.repeat(24))
+      expect(await manager.persistFilePath()).not.toBe(first)
+      vi.stubEnv('SB_SESSION', 'a'.repeat(24))
+      expect(await manager.persistFilePath()).toBe(first)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it('publishes healthy results when another region runs out of time', async () => {
+    const regionList = new GameServerRegionList()
+    regionList.setRegions([REGION_A, REGION_B])
+    const manager = makeManager(regionList)
+    const file = await makeTempPersistPath()
+    manager.persistFilePath = async () => file
+    const deadline = new AbortController()
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal)
+    try {
+      const stalled = Promise.withResolvers<void>()
+      manager.measureRegion = async (region, options) => {
+        if (region.id === REGION_A.id) {
+          return { regionId: region.id, rttMs: 18, source: 'beacon', measuredAt: Date.now() }
+        }
+        stalled.resolve()
+        return new Promise(resolve =>
+          options!.signal!.addEventListener('abort', () => resolve(undefined)),
+        )
+      }
+      const updated = Promise.withResolvers<void>()
+      manager.once('updated', () => updated.resolve())
+      manager.ensureSweepNow()
+      await stalled.promise
+      expect(timeout).toHaveBeenCalledWith(4500)
+      deadline.abort()
+      await updated.promise
+      expect(manager.getLatencies()[REGION_A.id]?.rttMs).toBe(18)
+      expect(manager.getLatencies()[REGION_B.id]).toBeUndefined()
+    } finally {
+      timeout.mockRestore()
+    }
+  })
 
   it('coalesces sweep requests made while a sweep is in flight into a single follow-up', async () => {
     const regionList = new GameServerRegionList()

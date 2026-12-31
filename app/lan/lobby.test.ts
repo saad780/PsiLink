@@ -9,7 +9,7 @@ import type { GameLaunchConfig } from '../../common/games/game-launch-config'
 import type { ActiveGameManager } from '../game/active-game-manager'
 import type { MapStore } from '../game/map-store'
 import { Lobby } from './lobby'
-import { prepareMap } from './map'
+import { cachedMap, prepareMap } from './map'
 import { launchRelay, makeIdentity } from './relay'
 
 // Exercise real WSS connections without advertising anything on the test machine's LAN.
@@ -21,7 +21,7 @@ vi.mock('./discovery', async importOriginal => ({
 vi.mock('./relay', () => ({ makeIdentity: vi.fn(), launchRelay: vi.fn() }))
 vi.mock('./map', async importOriginal => ({
   ...(await importOriginal<typeof import('./map')>()),
-  cachedMap: async () => undefined,
+  cachedMap: vi.fn(),
   readLocalMap: async () => Buffer.from('sample'),
   prepareMap: vi.fn(),
 }))
@@ -31,6 +31,7 @@ function player() {
     generateNetcodeV2SessionKeys: () => randomBytes(32).toString('base64'),
     setGameConfig: vi.fn((config: GameLaunchConfig) => config.setup.gameId),
     setNetcodeV2Setup: vi.fn(),
+    getStatus: vi.fn(),
     clearGameConfig: vi.fn(),
   })
   return {
@@ -46,7 +47,13 @@ function player() {
   }
 }
 
-test('local lobby transfers one map, gates launch on readiness and hands out per-seat tokens', async () => {
+test.each([false, true])(
+  'local lobby loads a map, gates launch on readiness and hands out per-seat tokens (cached=%s)',
+  exerciseLobby,
+)
+
+async function exerciseLobby(cached: boolean) {
+  vi.clearAllMocks()
   const dir = mkdtempSync(path.join(tmpdir(), 'unspire-lan-'))
   const host = player(),
     guest = player()
@@ -79,7 +86,7 @@ test('local lobby transfers one map, gates launch on readiness and hands out per
     const der = new X509Certificate(cert).raw.toString('base64')
     vi.mocked(makeIdentity).mockResolvedValue({ cert, der, key: readFileSync(file, 'utf8') })
     const hash = 'a'.repeat(64)
-    vi.mocked(prepareMap).mockResolvedValue({
+    const map = {
       hash,
       name: 'Test',
       format: 'scm',
@@ -87,7 +94,9 @@ test('local lobby transfers one map, gates launch on readiness and hands out per
       width: 128,
       height: 128,
       tileset: 1,
-    })
+    } as const
+    vi.mocked(prepareMap).mockResolvedValue(map)
+    vi.mocked(cachedMap).mockResolvedValue(cached ? map : undefined)
     const tokens = ['a'.repeat(150), 'b'.repeat(150)]
     vi.mocked(launchRelay).mockReturnValue({
       info: Promise.resolve({ cert: der, port: 45123, tokens }),
@@ -99,11 +108,9 @@ test('local lobby transfers one map, gates launch on readiness and hands out per
     expect(() => b.join({ ...room, version: '0.0.1' })).toThrow('version')
     b.join(room)
     await vi.waitFor(() => expect(b.state().players[1]?.loaded).toBe(true))
-    expect(prepareMap).toHaveBeenLastCalledWith(
-      guest.deps.store,
-      Buffer.from('sample'),
-      'scm',
-      hash,
+    expect(cachedMap).toHaveBeenCalledWith(guest.deps.store, hash, 'scm')
+    expect(vi.mocked(prepareMap).mock.calls.slice(1)).toEqual(
+      cached ? [] : [[guest.deps.store, Buffer.from('sample'), 'scm', hash]],
     )
     await a.start()
     expect(launchRelay).not.toHaveBeenCalled()
@@ -111,6 +118,7 @@ test('local lobby transfers one map, gates launch on readiness and hands out per
     await vi.waitFor(() => expect(a.state().canStart).toBe(true))
     b.race('t')
     await vi.waitFor(() => expect(a.state().canStart).toBe(false))
+    expect(b.state().status).toBe('Choose your race and ready up')
     b.ready()
     await vi.waitFor(() => expect(a.state().canStart).toBe(true))
     await a.start()
@@ -129,6 +137,11 @@ test('local lobby transfers one map, gates launch on readiness and hands out per
         initialBufferTurns: 1,
         homeRelay: { addrs: ['127.0.0.1:45123'] },
       })
+      // The manager keeps the game tracked while replacing a crashed launch attempt.
+      client.manager.getStatus.mockReturnValueOnce({ state: 'launching' })
+      client.manager.emit('gameProcessEnded', game.gameId)
+      expect(client.deps.ended).not.toHaveBeenCalled()
+      expect(stop).not.toHaveBeenCalled()
       client.manager.emit('gameStatus', { id: game.gameId, state: 'playing' })
     }
     host.manager.emit('gameProcessEnded', game.gameId)
@@ -140,4 +153,4 @@ test('local lobby transfers one map, gates launch on readiness and hands out per
     a.close()
     rmSync(dir, { recursive: true, force: true })
   }
-})
+}

@@ -2,6 +2,9 @@
 # this installer finds and replaces an existing RallyRoom install.
 appId: org.rallyroom.client
 productName: PsiLink
+# Keep Chromium's regional variants for the languages in common/i18n.ts, including en-US
+# as the fallback. The game's fonts and the launcher's translations are separate resources.
+electronLanguages: [en, es, ko, ru, zh]
 extraResources:
   - from: game/dist
     to: game/dist
@@ -24,6 +27,8 @@ electronFuses:
   onlyLoadAppFromAsar: true
   enableEmbeddedAsarIntegrityValidation: true
 nsis:
+  # Per-user installs use the signed PsiLink feed and run setup directly.
+  packElevateHelper: false
   artifactName: '${productName}-setup-${version}.${ext}'
   include: tools/nsis/unspire-installer.nsh
 win:

@@ -593,6 +593,18 @@ describe('ActiveGameManager watch-only games', () => {
   describe('with replays kept alongside other games', () => {
     beforeEach(() => setKeepReplays(true))
 
+    it('keeps updates blocked until the last game or replay exits', () => {
+      expect(manager.hasRunningGames()).toBe(false)
+      manager.setGameConfig(replayConfigFor('replay-1'))
+      expect(manager.hasRunningGames()).toBe(true)
+      manager.setGameConfig(configFor('game-1'))
+      manager.handleGameStart('game-1')
+      manager.handleGameExit('game-1', 0)
+      expect(manager.hasRunningGames()).toBe(true)
+      manager.handleGameExit('replay-1', 0)
+      expect(manager.hasRunningGames()).toBe(false)
+    })
+
     it('keeps a replay running when a networked game launches', () => {
       expect(manager.setGameConfig(replayConfigFor('replay-1'))).toBe('replay-1')
       expect(manager.setGameConfig(configFor('game-1'))).toBe('game-1')

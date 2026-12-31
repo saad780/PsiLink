@@ -263,11 +263,11 @@ export class Lobby {
           offered = true
           this.classic = msg.classic
           this.status = 'Checking map…'
-          const verify = async (data: Buffer) => {
-            this.map = await prepareMap(this.deps.store, data, msg.format, msg.hash)
+          const loaded = (map: LanMap) => {
             if (this.closed) return
-            if (this.map.slots !== room.capacity || this.map.name !== room.map)
+            if (map.slots !== room.capacity || map.name !== room.map)
               return this.close('The advertised map changed.')
+            this.map = map
             clearTimeout(this.timer)
             this.status = 'Choose your race and ready up'
             send(socket, { type: 'loaded', hash: this.map.hash })
@@ -278,13 +278,10 @@ export class Lobby {
           cachedMap(this.deps.store, msg.hash, msg.format)
             .then(cached => {
               if (this.closed) return
-              if (cached) {
-                verify(cached).catch(fail)
-                return
-              }
+              if (cached) return loaded(cached)
               this.status = 'Receiving map from ' + room.name + '…'
               receiveMap = data => {
-                verify(data).catch(fail)
+                prepareMap(this.deps.store, data, msg.format, msg.hash).then(loaded).catch(fail)
               }
               send(socket, { type: 'need' })
               this.deps.changed()
@@ -331,6 +328,7 @@ export class Lobby {
     this.self.race = value
     if (this.host) {
       this.requestedReady = false
+      this.status = 'Choose your race and ready up'
       send(this.host, { type: 'race', value })
     } else this.broadcast()
   }
@@ -347,6 +345,8 @@ export class Lobby {
 
   async start() {
     if (!this.canStart()) return
+    // Every guest has the map. The relay only needs the roster and session keys.
+    this.mapBytes = undefined
     this.status = 'Starting local match…'
     this.relay = launchRelay(
       this.deps.executable,
@@ -398,6 +398,8 @@ export class Lobby {
 
   private gameEnded = (id: string) => {
     if (id !== this.gameId) return
+    // Each process exits separately, including an attempt the manager is retrying.
+    if (this.deps.manager.getStatus(id)?.state === 'launching') return
     this.finished = true
     if (!this.host && this.playing && this.guests.length) {
       this.status = 'Hosting remaining players. Keep PsiLink open.'

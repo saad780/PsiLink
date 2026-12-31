@@ -2,6 +2,7 @@ import crypto from 'node:crypto'
 import dgram from 'node:dgram'
 import { lookup } from 'node:dns/promises'
 import net from 'node:net'
+import { setTimeout as delay } from 'node:timers/promises'
 import { GameServerRegion, RegionLatency } from '../../common/game-server-regions'
 import { monotonicNow } from '../time/monotonic-now'
 
@@ -25,25 +26,6 @@ export interface MeasureOptions {
   signal?: AbortSignal
 }
 
-/** Resolves after `millis`, or immediately once `signal` aborts (never rejects). */
-function delay(millis: number, signal?: AbortSignal): Promise<void> {
-  return new Promise(resolve => {
-    if (signal?.aborted) {
-      resolve()
-      return
-    }
-    const onAbort = () => {
-      clearTimeout(timer)
-      resolve()
-    }
-    const timer = setTimeout(() => {
-      signal?.removeEventListener('abort', onAbort)
-      resolve()
-    }, millis)
-    signal?.addEventListener('abort', onAbort, { once: true })
-  })
-}
-
 function median(values: number[]): number | undefined {
   if (!values.length) {
     return undefined
@@ -63,57 +45,11 @@ function splitHostPort(hostPort: string): { host: string; port: number } {
   if (host.startsWith('[') && host.endsWith(']')) {
     host = host.slice(1, -1)
   }
-  return { host, port: Number(hostPort.slice(idx + 1)) }
-}
-
-/**
- * Sends one nonce-carrying datagram to `address:port` on `socket` and waits for it to be echoed
- * back verbatim. Replies that don't match the nonce we just sent (e.g. a late reply to a previous,
- * already-timed-out attempt) are ignored rather than accepted.
- */
-function pingBeaconOnce(
-  socket: dgram.Socket,
-  address: string,
-  port: number,
-  timeoutMillis: number,
-  signal?: AbortSignal,
-): Promise<number | undefined> {
-  const nonce = crypto.randomBytes(8)
-  const sentAt = monotonicNow()
-
-  return new Promise<number | undefined>(resolve => {
-    let settled = false
-
-    const cleanup = () => {
-      clearTimeout(timer)
-      socket.off('message', onMessage)
-      signal?.removeEventListener('abort', onAbort)
-    }
-    const finish = (result: number | undefined) => {
-      if (settled) {
-        return
-      }
-      settled = true
-      cleanup()
-      resolve(result)
-    }
-    const onMessage = (msg: Buffer) => {
-      if (msg.equals(nonce)) {
-        finish(monotonicNow() - sentAt)
-      }
-    }
-    const onAbort = () => finish(undefined)
-
-    const timer = setTimeout(() => finish(undefined), timeoutMillis)
-    socket.on('message', onMessage)
-    signal?.addEventListener('abort', onAbort)
-
-    socket.send(nonce, port, address, err => {
-      if (err) {
-        finish(undefined)
-      }
-    })
-  })
+  const port = Number(hostPort.slice(idx + 1))
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error(`Invalid port: ${hostPort}`)
+  }
+  return { host, port }
 }
 
 /**
@@ -123,6 +59,7 @@ function pingBeaconOnce(
 export async function measureBeaconMedianRtt(
   beaconHostPort: string,
   options: MeasureOptions = {},
+  onMajority?: (rttMs: number) => void,
 ): Promise<number | undefined> {
   const {
     attempts = BEACON_PING_ATTEMPTS,
@@ -155,25 +92,52 @@ export async function measureBeaconMedianRtt(
       })
     })
 
-    const results: number[] = []
-    for (let i = 0; i < attempts; i++) {
-      if (signal?.aborted) {
-        break
+    if (signal?.aborted || attempts <= 0) return undefined
+    // Space sends independently of replies. A lost datagram must not delay every later sample
+    // until after the TCP fallback has won. Each nonce counts once, even if echoes are reordered.
+    return await new Promise<number | undefined>(resolve => {
+      const pending = new Map<bigint, number>()
+      const results: number[] = []
+      let timer: NodeJS.Timeout
+      let sent = 0
+      let lastNonce: bigint | undefined
+      const finish = () => {
+        clearTimeout(timer)
+        socket.off('message', onMessage)
+        signal?.removeEventListener('abort', finish)
+        resolve(median(results))
       }
-
-      const attemptStart = monotonicNow()
-      const rtt = await pingBeaconOnce(socket, address, port, attemptTimeoutMs, signal)
-      if (rtt !== undefined) {
-        results.push(rtt)
+      const onMessage = (msg: Buffer) => {
+        if (msg.length !== 8) return
+        const nonce = msg.readBigUInt64LE()
+        const start = pending.get(nonce)
+        if (start === undefined) return
+        pending.delete(nonce)
+        const elapsed = monotonicNow() - start
+        if (elapsed > attemptTimeoutMs) return
+        results.push(elapsed)
+        if (results.length <= attempts / 2) return
+        // A majority is usable if the last probe is lost. Otherwise wait for its reply so
+        // a healthy network still gets the full sample set.
+        if (lastNonce !== undefined && !pending.has(lastNonce)) finish()
+        else onMajority?.(median(results)!)
       }
-
-      const elapsed = monotonicNow() - attemptStart
-      if (i < attempts - 1 && elapsed < attemptSpacingMs) {
-        await delay(attemptSpacingMs - elapsed, signal)
+      const send = () => {
+        const bytes = crypto.randomBytes(8)
+        const nonce = bytes.readBigUInt64LE()
+        pending.set(nonce, monotonicNow())
+        socket.send(bytes, port, address)
+        if (++sent < attempts) {
+          timer = setTimeout(send, attemptSpacingMs)
+        } else {
+          lastNonce = nonce
+          timer = setTimeout(finish, attemptTimeoutMs)
+        }
       }
-    }
-
-    return median(results)
+      socket.on('message', onMessage)
+      signal?.addEventListener('abort', finish, { once: true })
+      send()
+    })
   } finally {
     socket.close()
   }
@@ -248,109 +212,64 @@ export async function measureFallbackMedianRtt(
 }
 
 /**
- * Measures one region's latency: the UDP beacon preferred, with the TCP-connect fallback racing
- * it after a one-attempt head start. Returns `undefined` if both paths failed.
- *
- * The fallback must not wait for the beacon sequence to exhaust itself: on a UDP-blocked network
- * every beacon attempt times out in turn (several seconds in total), which used to push a
- * perfectly working TCP measurement past the region resolver's queue-time budget — the player's
- * first Auto queue went regionless despite a measurable region. Instead the fallback starts once
- * the first beacon attempt has had its full timeout: a healthy beacon has replied well before
- * that (so the fallback usually never dials), while a blocked one lets the TCP result land within
- * a couple of seconds. Whichever path produces a result first wins — a beacon median that
- * finishes ahead of the fallback is preferred as usual, and if the fallback wins against a
- * partially-lossy beacon, the periodic re-sweep upgrades the entry to a beacon measurement once
- * UDP behaves again.
+ * Prefer a UDP median. After one timeout, use a majority of replies if available, or start
+ * measuring TCP in parallel. The first successful measurement wins and cancels the other.
  */
 export async function measureRegionLatency(
   region: GameServerRegion,
   options: MeasureOptions = {},
 ): Promise<RegionLatency | undefined> {
   const { attemptTimeoutMs = ATTEMPT_TIMEOUT_MS, signal } = options
-  if (signal?.aborted) {
-    // An abort listener added to an already-aborted signal never fires, so wiring the race up
-    // here would leave it uncancellable and let the fallback dial anyway.
-    return undefined
-  }
-  // Settling the race aborts whichever path is still running, freeing its sockets and remaining
-  // attempts; the caller's own signal aborts both.
-  const raceAbort = new AbortController()
-  const onOuterAbort = () => raceAbort.abort()
-  signal?.addEventListener('abort', onOuterAbort)
-  const raceOptions = { ...options, signal: raceAbort.signal }
+  if (signal?.aborted) return undefined
 
-  const beaconPromise = (async (): Promise<RegionLatency | undefined> => {
-    let rtt: number | undefined
+  const controller = new AbortController()
+  const raceOptions = { ...options, signal: controller.signal }
+  let partialMedian: number | undefined
+  const result = (source: RegionLatency['source'], rttMs: number): RegionLatency => ({
+    regionId: region.id,
+    rttMs,
+    source,
+    measuredAt: Date.now(),
+  })
+  const measure = async (source: RegionLatency['source']) => {
     try {
-      rtt = await measureBeaconMedianRtt(region.beacon, raceOptions)
+      let rtt: number | undefined
+      if (source === 'beacon') {
+        rtt = await measureBeaconMedianRtt(region.beacon, raceOptions, median => {
+          partialMedian = median
+        })
+      } else {
+        await delay(attemptTimeoutMs, undefined, { signal: controller.signal })
+        if (partialMedian !== undefined) return result('beacon', partialMedian)
+        rtt = await measureFallbackMedianRtt(region.fallback, raceOptions)
+      }
+      return rtt === undefined ? undefined : result(source, rtt)
     } catch (err: any) {
-      console.error(`beacon measurement failed for region [${region.id}]: ${err.stack ?? err}`)
-    }
-    return rtt !== undefined
-      ? { regionId: region.id, rttMs: rtt, source: 'beacon', measuredAt: Date.now() }
-      : undefined
-  })()
-
-  const fallbackPromise = (async (): Promise<RegionLatency | undefined> => {
-    // Abort-aware, so a healthy beacon's win (or the caller giving up) mid-head-start neither
-    // waits out the remaining delay nor leaves the timer alive behind the settled race.
-    await delay(attemptTimeoutMs, raceAbort.signal)
-    // Aborted means the race already settled with a result (a healthy beacon replied and won) or
-    // the caller gave up — either way there is nothing left to dial. A beacon that merely
-    // *failed* fast (an ICMP-refused port, say) does not abort, so the fallback still runs.
-    if (raceAbort.signal.aborted) {
+      if (!controller.signal.aborted) {
+        console.error(`${source} measurement failed for region [${region.id}]: ${err.stack ?? err}`)
+      }
       return undefined
     }
-    let rtt: number | undefined
-    try {
-      rtt = await measureFallbackMedianRtt(region.fallback, raceOptions)
-    } catch (err: any) {
-      console.error(`fallback measurement failed for region [${region.id}]: ${err.stack ?? err}`)
-    }
-    return rtt !== undefined
-      ? { regionId: region.id, rttMs: rtt, source: 'fallback', measuredAt: Date.now() }
-      : undefined
-  })()
+  }
 
-  let onAbortSettle: (() => void) | undefined
+  // DNS lookup cannot be cancelled. Settle immediately on abort even if a lookup is pending.
+  const aborted = Promise.withResolvers<undefined>()
+  const onAbort = () => {
+    aborted.resolve(undefined)
+    controller.abort()
+  }
+  signal?.addEventListener('abort', onAbort, { once: true })
   try {
-    return await new Promise<RegionLatency | undefined>(resolve => {
-      let unfinished = 2
-      let settled = false
-      const settle = (result: RegionLatency | undefined) => {
-        settled = true
-        raceAbort.abort()
-        resolve(result)
-      }
-      const onResult = (result: RegionLatency | undefined) => {
-        if (settled) {
-          return
-        }
-        unfinished -= 1
-        if (result !== undefined || unfinished === 0) {
-          settle(result)
-        }
-      }
-      // The caller's abort settles the public promise immediately, rather than waiting for both
-      // paths to unwind: the beacon path can be stuck inside an uncancellable DNS lookup, which
-      // would otherwise keep this promise pending for as long as the resolver stalls. The paths
-      // still receive the abort (via `raceAbort`) and wind down on their own; their late results
-      // hit the `settled` guard.
-      onAbortSettle = () => {
-        if (!settled) {
-          settle(undefined)
-        }
-      }
-      signal?.addEventListener('abort', onAbortSettle, { once: true })
-      beaconPromise.then(onResult, () => onResult(undefined))
-      fallbackPromise.then(onResult, () => onResult(undefined))
-    })
+    const beacon = measure('beacon')
+    const fallback = measure('fallback')
+    // A failed measurement defers to the other path, including when both fail.
+    return await Promise.race([
+      beacon.then(value => value ?? fallback),
+      fallback.then(value => value ?? beacon),
+      aborted.promise,
+    ])
   } finally {
-    // Both removals matter for a long-lived caller signal: an unfired listener stays subscribed
-    // otherwise, accumulating one closure per measurement.
-    signal?.removeEventListener('abort', onOuterAbort)
-    if (onAbortSettle) {
-      signal?.removeEventListener('abort', onAbortSettle)
-    }
+    signal?.removeEventListener('abort', onAbort)
+    controller.abort()
   }
 }

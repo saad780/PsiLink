@@ -26,6 +26,9 @@ export const STARTUP_SWEEP_DELAY_MS = 15_000
  * from stepping on another's.
  */
 export const REGION_STAGGER_MS = 150
+// Leave room in the six-second queue/join window for staggered starts and a renderer poll.
+// A stalled resolver or unreachable region must not hold up measurements from healthy regions.
+const REGION_TIMEOUT_MS = 4_500
 /**
  * How fresh the last completed sweep must be for a re-delivered region list to NOT trigger a new
  * one -- see `noteListDelivered`. Long enough that a flapping connection's reconnect storm can't
@@ -102,7 +105,11 @@ export function computeNetworkFingerprint(
  */
 async function defaultPersistFilePath(): Promise<string> {
   const { getUserDataPath } = await import('../user-data-path')
-  return path.join(getUserDataPath(), 'region-latencies.json')
+  // Private servers commonly share a region ID ("home"). The picker gives each server a
+  // distinct session, so a first join cannot use another server's cached round-trip time.
+  const session = process.env.SB_SESSION
+  const suffix = session && /^[a-f0-9]{24}$/.test(session) ? '-' + session : ''
+  return path.join(getUserDataPath(), `region-latencies${suffix}.json`)
 }
 
 /**
@@ -395,7 +402,8 @@ export class RegionLatencyManager extends EventEmitter<RegionLatencyManagerEvent
         if (i > 0) {
           await delay(i * REGION_STAGGER_MS)
         }
-        return [region.id, await this.measureRegion(region)] as const
+        const signal = AbortSignal.timeout(REGION_TIMEOUT_MS)
+        return [region.id, await this.measureRegion(region, { signal })] as const
       }),
     )
 

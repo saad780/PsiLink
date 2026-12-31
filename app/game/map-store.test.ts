@@ -53,6 +53,41 @@ describe('MapStore', () => {
     await expect(fsPromises.stat(store.getPath(HASH, FORMAT))).rejects.toThrow()
   })
 
+  it('discards a bad download, retries, then uses the verified file without fetching', async () => {
+    const file = store.getPath(HASH, FORMAT)
+    fetchMock.mockResolvedValueOnce(new Response('bad map')).mockResolvedValueOnce(ok())
+    await expect(store.downloadMap(HASH, FORMAT, 'https://maps/a')).rejects.toThrow('hash')
+    expect(await fsPromises.readdir(path.dirname(file))).toEqual([])
+    for (let i = 0; i < 2; ++i) {
+      await expect(store.downloadMap(HASH, FORMAT, 'https://maps/a')).resolves.toBe('downloaded')
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(await fsPromises.readFile(file, 'utf8')).toBe(CONTENTS)
+  })
+
+  it('keeps a partial transfer out of the cache and cleans it up on disconnect', async () => {
+    const file = store.getPath(HASH, FORMAT)
+    let stream!: ReadableStreamDefaultController<Uint8Array>
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            stream = controller
+            stream.enqueue(Buffer.from('partial'))
+          },
+        }),
+      ),
+    )
+    const result = store.downloadMap(HASH, FORMAT, 'https://maps/a')
+    await vi.waitFor(async () =>
+      expect(await fsPromises.readdir(path.dirname(file))).toHaveLength(1),
+    )
+    await expect(fsPromises.stat(file)).rejects.toMatchObject({ code: 'ENOENT' })
+    stream.error(new Error('disconnected'))
+    await expect(result).rejects.toThrow('disconnected')
+    expect(await fsPromises.readdir(path.dirname(file))).toEqual([])
+  })
+
   it('retries a rejected URL with a newer one from a request that joined the download', async () => {
     let answerFirst!: (res: Response) => void
     fetchMock
