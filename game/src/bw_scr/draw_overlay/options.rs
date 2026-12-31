@@ -465,7 +465,8 @@ pub fn registry_setting(
         SettingChange::PillarboxOn(on) => ("game", "OriginalAspectRatio", Bool(on)),
         SettingChange::ShowFps(on) => ("game", "ShowFPS", Bool(on)),
         SettingChange::ShowLatency(on) => ("game", "ShowTurnRate", Bool(on)),
-        SettingChange::GameTimerOn(on) => ("game", "GameTimer", Bool(on)),
+        // The overlay owns the player's clock for every console and graphics mode.
+        SettingChange::GameTimerOn(_) => return None,
         SettingChange::ColorCyclingOn(on) => ("game", "ColorCycle", Bool(on)),
         SettingChange::UnitPortraits(portraits) => (
             "game",
@@ -1133,6 +1134,20 @@ mod tests {
         // The unit skin list's first entry is the id for wearing no skin at all, which is a value
         // the app really sends rather than the fallback for one it does not.
         assert_eq!(view_of_scr("selectedSkin", json!("")).unit_skin, 0);
+    }
+
+    #[test]
+    fn the_clock_switch_changes_only_the_overlay_and_saves_the_choice() {
+        for on in [false, true] {
+            let change = SettingChange::GameTimerOn(on);
+            let mut view = OptionsView::default();
+            view.apply(change);
+            assert_eq!(view.game_timer_on, on);
+            let saved = app_setting(change).unwrap();
+            assert!(!saved.local);
+            assert_eq!(view_of_scr(saved.key, saved.value).game_timer_on, on);
+            assert!(registry_setting(change).is_none());
+        }
     }
 
     /// A client that sends nothing at all — one older than every setting here — leaves the screen

@@ -45,7 +45,7 @@ async function createManager(
   sbSettings: Record<string, unknown>,
   blizzardSettings?: Record<string, unknown>,
 ) {
-  await writeFile(sbPath, JSON.stringify({ version: 7, ...sbSettings }))
+  await writeFile(sbPath, JSON.stringify({ version: 8, ...sbSettings }))
   if (blizzardSettings) {
     await writeFile(blizzardPath, JSON.stringify(blizzardSettings))
   }
@@ -61,14 +61,40 @@ async function editGameFile(changes: Record<string, unknown>) {
 }
 
 describe('ScrSettingsManager', () => {
-  test.each([
-    [{}, true],
-    [{ gameTimerOn: false }, false],
-  ] as const)('writes the default clock or the saved choice for %o', async (settings, enabled) => {
-    const manager = await createManager(settings)
-    await manager.writeGameSettingsFile()
-    expect(JSON.parse(await readFile(gamePath, 'utf8')).GameTimer).toBe(enabled)
+  test('a new profile starts with the clock on even if StarCraft hides it', async () => {
+    await writeFile(blizzardPath, JSON.stringify({ GameTimer: false }))
+    const manager = new ScrSettingsManager(sbPath, blizzardPath, gamePath)
+    await manager.untilInitialized()
+    expect((await manager.get()).gameTimerOn).toBe(true)
+    expect(JSON.parse(await readFile(blizzardPath, 'utf8')).GameTimer).toBe(false)
   })
+
+  test('enables the clock once on upgrade and remembers a later opt-out', async () => {
+    const manager = await createManager({ version: 7, gameTimerOn: false, mouseScrollSpeed: 4 })
+    expect(await manager.get()).toMatchObject({
+      version: 8,
+      gameTimerOn: true,
+      mouseScrollSpeed: 4,
+    })
+    await manager.writeGameSettingsFile()
+    await manager.merge({ gameTimerOn: false })
+    await manager.syncWithGameSettingsFile()
+    manager.saveSettingsToDiskSync()
+    const reopened = new ScrSettingsManager(sbPath, blizzardPath, gamePath)
+    expect((await reopened.get()).gameTimerOn).toBe(false)
+  })
+
+  test.each([false, true])(
+    'only the overlay draws the clock when starting in SD is %s',
+    async sd => {
+      const manager = await createManager({ gameTimerOn: true }, { GameTimer: true })
+      await manager.writeGameSettingsFile(sd)
+      expect(JSON.parse(await readFile(gamePath, 'utf8')).GameTimer).toBe(false)
+      await manager.syncWithGameSettingsFile()
+      expect((await manager.get()).gameTimerOn).toBe(true)
+      expect(JSON.parse(await readFile(blizzardPath, 'utf8')).GameTimer).toBe(true)
+    },
+  )
 
   test('copying from Battle.net replaces only the settings its file holds usable values for', async () => {
     const manager = await createManager(
@@ -122,7 +148,7 @@ describe('ScrSettingsManager', () => {
     })
 
     // An empty console skin is how the game stores the default console.
-    const expected = { version: 7, consoleSkin: 'Default', selectedSkin: '', mouseSensitivity: 15 }
+    const expected = { version: 8, consoleSkin: 'Default', selectedSkin: '', mouseSensitivity: 15 }
     expect(await manager.get()).toEqual(expected)
     expect(JSON.parse(await readFile(sbPath, { encoding: 'utf8' }))).toEqual(expected)
   })
@@ -135,7 +161,12 @@ describe('ScrSettingsManager', () => {
     const manager = new ScrSettingsManager(sbPath, blizzardPath, gamePath)
     await manager.untilInitialized()
 
-    const expected = { version: 7, selectedAnnouncer: 'HeyJini', mouseSensitivity: 15 }
+    const expected = {
+      version: 8,
+      selectedAnnouncer: 'HeyJini',
+      mouseSensitivity: 15,
+      gameTimerOn: true,
+    }
     expect(await manager.get()).toEqual(expected)
     expect(JSON.parse(await readFile(sbPath, { encoding: 'utf8' }))).toEqual(expected)
   })

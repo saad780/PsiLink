@@ -1038,8 +1038,8 @@ fn small_label() -> text::TextSpec {
     text::column_label().with_color(theme::TEXT_SECONDARY)
 }
 
-/// The split console has no full-size timer slot. Paint directly on the map so clicks and
-/// drags through the time display still reach the game.
+/// Keep the player's clock above the map in every console layout. Painting it without an
+/// input region lets clicks and drags through the time display reach the game.
 pub fn draw_game_clock(ui: &Ui, seconds: u64) {
     let screen = ui.ctx().viewport_rect();
     let size = (screen.height() / 48.0).clamp(16.0, 22.0);
@@ -1461,6 +1461,32 @@ mod tests {
         assert_eq!(clock_text(1068), "17:48");
         assert_eq!(clock_text(2492), "41:32");
         assert_eq!(clock_text(3930), "1:05:30");
+    }
+
+    #[test]
+    fn player_clock_stays_at_the_top_center_from_sd_to_ultrawide() {
+        let ctx = Context::default();
+        crate::install_fonts_and_style(&ctx, &crate::DynamicFonts::default());
+        for size in [vec2(640., 480.), vec2(1920., 1080.), vec2(3440., 1440.)] {
+            let screen = Rect::from_min_size(Pos2::ZERO, size);
+            let input = egui::RawInput {
+                screen_rect: Some(screen),
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(input, |ui| draw_game_clock(ui, 3930));
+            output.textures_delta.clear();
+            let mut clocks = output.shapes.iter().filter_map(|shape| match &shape.shape {
+                Shape::Text(t) if t.galley.text() == "1:05:30" => {
+                    Some(text::ink_bounds(&t.galley).translate(t.pos.to_vec2()))
+                }
+                _ => None,
+            });
+            let clock = clocks.next().unwrap();
+            assert!(clocks.next().is_none());
+            assert!(screen.contains_rect(clock));
+            assert!((clock.center().x - screen.center().x).abs() < 1.0);
+            assert!(clock.bottom() < 40.0);
+        }
     }
 
     #[test]

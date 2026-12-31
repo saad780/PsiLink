@@ -35,7 +35,7 @@ import log from './logger'
 import { applyLaunchOverrides, dropLaunchOverriddenSettings } from './scr-launch-overrides'
 
 const VERSION = 34
-const SCR_VERSION = 7
+const SCR_VERSION = 8
 
 /**
  * The `ffaColorPreset` value of the removed `Classic` preset. Settings files written before version
@@ -732,6 +732,7 @@ export class ScrSettingsManager extends SettingsManager<ScrSettings> {
     return {
       version: SCR_VERSION,
       ...blizzSettings,
+      gameTimerOn: DEFAULT_SCR_SETTINGS.gameTimerOn,
       gamma: normalizeGamma(blizzSettings.gamma),
     }
   }
@@ -813,6 +814,12 @@ export class ScrSettingsManager extends SettingsManager<ScrSettings> {
       newSettings.version = 7
     }
 
+    if (newSettings.version < 8) {
+      // Older profiles can carry a hidden clock imported from StarCraft. Start the overlay
+      // clock enabled once, then keep the player's choice across launches.
+      newSettings.gameTimerOn = DEFAULT_SCR_SETTINGS.gameTimerOn
+    }
+
     newSettings.version = SCR_VERSION
     return newSettings
   }
@@ -849,9 +856,11 @@ export class ScrSettingsManager extends SettingsManager<ScrSettings> {
     this.changedSinceGameFileWritten = {}
     const merged = applyLaunchOverrides(
       {
-        GameTimer: DEFAULT_SCR_SETTINGS.gameTimerOn,
         ...this.blizzardSettings,
         ...fromSbToBlizzard(this.settings),
+        // The overlay reads gameTimerOn directly. Keep the native console from drawing a
+        // second clock, including when the player switches graphics modes during a match.
+        GameTimer: false,
         /**
          * NOTE(tec27): Blizzard uses this to signal they should force Carbot on immediately after
          * purchasing. In cases where our settings file is corrupted in some way, the existence of
@@ -875,6 +884,8 @@ export class ScrSettingsManager extends SettingsManager<ScrSettings> {
     await this.initialized
     const contents = await fsPromises.readFile(this.gameFilepath, { encoding: 'utf8' })
     const newData = fromBlizzardToSb(JSON.parse(contents))
+    // The native clock stays off independently of the overlay's saved preference.
+    delete newData.gameTimerOn
     if (this.hdGraphicsForcedOff) {
       // The file holds the forced value, not the player's preference. Their in-game changes arrive
       // through `changedSinceGameFileWritten`.

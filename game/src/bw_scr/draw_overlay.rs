@@ -988,7 +988,8 @@ impl OverlayState {
         };
         // Left at its default on a frame the shell doesn't draw, which is a frame that takes none
         // of the player's input and asks nothing of the game.
-        let split_console = if bw.game_started && !bw.is_replay_or_obs && bw.local_player_id < 8 {
+        let playing = bw.game_started && !bw.is_replay_or_obs && bw.local_player_id < 8;
+        let split_console = if playing {
             use super::split_hud::Race;
             self.rally
                 .split_console(bw)
@@ -1023,7 +1024,7 @@ impl OverlayState {
                 // steal a click from a modal of ours.
                 self.shell.update_held_keys(letter_key_is_down);
                 frame_output = self.shell.frame(&ctx, &host_frame, &mut views);
-                if split_console.is_some() && bw.is_hd && options_view.game_timer_on {
+                if playing && options_view.game_timer_on {
                     playback_controls::draw_game_clock(ui, host_frame.game_seconds);
                 }
                 if self.shell.top_modal().is_none()
