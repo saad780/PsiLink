@@ -191,18 +191,21 @@ fn add_relay_cert(
 }
 
 /// Resolves the addresses to dial for a relay, keeping the relay's own preference order. Every
-/// candidate is kept: which family and port get through can only be judged at dial time, so
-/// nothing is discarded here. A malformed address is an error (a coordinator handing out garbage
-/// should surface loudly), and a relay with no address at all is rejected. The client endpoint
+/// distinct candidate is kept. Duplicates would create parallel retry loops for the same
+/// address and waste a reconnect attempt. Malformed addresses and empty lists are errors.
+/// The client endpoint
 /// maps IPv4 targets to v4-mapped addresses when bound dual-stack, and can use the IPv4 candidates
 /// when binding falls back to an IPv4-only socket.
 fn resolve_relay(relay: &NetcodeV2Relay) -> Result<RelayTarget, CredentialError> {
-    let addrs = relay
-        .addrs
-        .iter()
-        .map(|address| address.parse::<SocketAddr>())
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(CredentialError::RelayAddress)?;
+    let mut addrs = Vec::new();
+    for address in &relay.addrs {
+        let addr = address
+            .parse::<SocketAddr>()
+            .map_err(CredentialError::RelayAddress)?;
+        if !addrs.contains(&addr) {
+            addrs.push(addr);
+        }
+    }
     if addrs.is_empty() {
         return Err(CredentialError::NoRelayAddress);
     }
@@ -327,6 +330,14 @@ mod tests {
                 .map(|addr| addr.parse::<SocketAddr>().unwrap())
                 .collect::<Vec<_>>()
         );
+    }
+
+    #[test]
+    fn repeated_addresses_only_get_one_dial_and_retry_loop() {
+        let repeated = relay(&["[::1]:443", "127.0.0.1:443", "[0:0:0:0:0:0:0:1]:443"], "");
+        let target = resolve_relay(&repeated).unwrap();
+        assert_eq!(target.addrs.len(), 2);
+        assert!(target.addrs[0].is_ipv6());
     }
 
     #[test]

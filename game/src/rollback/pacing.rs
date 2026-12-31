@@ -11,8 +11,8 @@
 //! delay) is decided elsewhere, from the rollback it measures; moving the pipe doesn't move when
 //! turns leave, only which frame is on screen when they do.
 //!
-//! A report moves `send_zero` earlier by the 90th percentile of the lateness plus a margin, so
-//! about one turn in ten arrives late and the other players roll back over it. Whole steps of a
+//! A report moves `send_zero` earlier by the 90th percentile of the lateness plus a margin.
+//! Once settled, the allowance for jitter above the median is at most half a step. Whole steps of a
 //! correction apply at once (the game steps extra frames or puts one off); the rest is slewed at
 //! [`SLEW_PER_TICK_US`] a tick, which the driver applies to the game loop's own timing as well
 //! ([`Pacing::tick`] returns it), so the game runs that much faster or slower for a while: a change
@@ -389,7 +389,15 @@ impl Pacing {
         if report.samples == 0 || report.through_step < self.trust_from {
             return;
         }
-        let late_us = i64::from(report.p90_us) + MARGIN_US;
+        // Three delayed turns out of 24 can move p90 by several steps while most turns
+        // are on time. Chasing that spike skips frames and then repeats them when it
+        // clears. Keep the jitter allowance small enough to slew. A shift in the whole
+        // link still moves the median. Leave startup and stall recovery uncapped here.
+        let mut late_us = i64::from(report.p90_us);
+        if self.settled && self.hold.is_zero() {
+            late_us = late_us.min(i64::from(report.median_us) + STEP_US / 2);
+        }
+        late_us += MARGIN_US;
         if self.hold_ended_at.take().is_some() {
             // The report covers only turns sent after the stall, on the schedule held through it,
             // with the clock unmoved. As late as they arrived, the stall was this client's alone
@@ -534,6 +542,23 @@ mod tests {
         let earlier = Pacing::new(24, 6, start - 53 * MS);
         assert_eq!(pacing.target(next, 3), earlier.target(next, 3));
         assert_eq!(pacing.take_counts().corrections, 1);
+    }
+
+    #[test]
+    fn a_jitter_spike_slews_without_skipping_or_repeating_a_step() {
+        let start = Instant::now();
+        let mut pacing = settled(start);
+        let mut spike = report(60, 126_000, 0);
+        spike.median_us = -(MARGIN_US as i32);
+        let first = pacing.on_report(&spike, 60);
+        assert_eq!(first.whole_steps, 0);
+        assert_eq!(first.correction_us, -STEP_US / 2);
+        run(&mut pacing, start, 60, 60);
+        let recovered = pacing.on_report(&report(120, -24_000, 0), 120);
+        assert_eq!(recovered.whole_steps, 0);
+        assert_eq!(recovered.correction_us, STEP_US / 2);
+        run(&mut pacing, start + 60 * STEP, 60, 120);
+        assert_eq!(pacing.take_counts().corrected_us, 0);
     }
 
     #[test]

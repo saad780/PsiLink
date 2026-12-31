@@ -89,6 +89,8 @@ pub struct LeadWindow {
     known_until: u32,
     /// The most rollback any tick ran with since more turns last became known.
     worst_since_known: i32,
+    /// The previous window had a long tail reaching the insurance frame.
+    late_tail: bool,
     /// Whether the lead has come down from the opening with its target: a window back at the
     /// player's own target found no excess left to drop.
     ramp_done: bool,
@@ -101,6 +103,7 @@ impl LeadWindow {
             ticks: 0,
             known_until: 0,
             worst_since_known: i32::MIN,
+            late_tail: false,
             ramp_done: false,
         }
     }
@@ -119,11 +122,9 @@ impl LeadWindow {
     /// insurance against small delays: corrections stay hard to see up to a frame past the target,
     /// and only become visible beyond it. So the lead moves down (more input delay) once the
     /// window's median is past the target, or more than a tenth of its ticks ran past the
-    /// insurance frame, by whichever excess is larger but at most [`MAX_LEAD_DROP`] frames (one
-    /// while the lead comes down from the opening with its target); and it moves
-    /// up once even its 90th percentile is short of the target, by that shortfall, which at a
-    /// target of 0 only headroom shows. Moving the lead by a frame moves the whole distribution by
-    /// a frame, so one move never leads straight to the opposite one.
+    /// insurance frame, by at most [`MAX_LEAD_DROP`] frames (one during the opening ramp).
+    /// When even the 90th percentile falls short of the target the lead can rise by that
+    /// shortfall. A narrow band around the tenth-of-a-window boundary dampens reversals.
     ///
     /// The window takes one sample each time more turns become known: the most rollback any tick
     /// ran with since the last time. The lead follows how late turns arrive, and while none arrive
@@ -163,18 +164,33 @@ impl LeadWindow {
         self.ticks = 0;
         self.rollbacks.sort_unstable();
         let median = self.rollbacks[LEAD_WINDOW_TICKS / 2];
-        let p90 = self.rollbacks[(LEAD_WINDOW_TICKS * 9).div_ceil(10) - 1];
+        const P90: usize = (LEAD_WINDOW_TICKS * 9).div_ceil(10) - 1;
+        let p90 = self.rollbacks[P90];
         let coming_down = target.after_opening && !self.ramp_done;
         let max_drop = match coming_down {
             true => 1,
             false => MAX_LEAD_DROP,
         };
         let frames = target.frames as i32;
+        // Five late samples put a 48-sample window over budget. Four put it under, even
+        // when the same periodic gap is still there. On first seeing a gap, split
+        // the difference with the sixth worst sample, rounding up. A second noisy
+        // window gets the full adjustment. A clean window recovers immediately.
+        let tail = if self.late_tail {
+            p90
+        } else {
+            p90 - p90.saturating_sub(self.rollbacks[P90 - 1]) / 2
+        };
         let excess = median
             .saturating_sub(frames)
-            .max(p90.saturating_sub(frames + 1));
+            .max(tail.saturating_sub(frames + 1));
+        // Don't reverse a drop on the strength of just one fewer late sample.
+        let hold = self.late_tail && self.rollbacks[P90 + 1] > frames;
+        self.late_tail = p90 > frames && p90.saturating_sub(median) > 1;
         let adjustment = if excess > 0 {
             -excess.min(max_drop)
+        } else if hold {
+            0
         } else {
             frames.saturating_sub(p90).max(0)
         };
@@ -339,6 +355,30 @@ mod tests {
     #[test]
     fn a_short_burst_is_rolled_back_over() {
         assert_eq!(window(2, |tick| if tick < 4 { 7 } else { 2 }), 0);
+    }
+
+    #[test]
+    fn periodic_late_turns_do_not_alternate_between_adding_and_removing_delay() {
+        let mut window = LeadWindow::new();
+        let mut lead = 0;
+        for i in 0..20 {
+            let late = if i % 2 == 0 { 5 } else { 4 };
+            lead += feed(&mut window, 2, 0, |tick| {
+                lead + if tick < late { 5 } else { 2 }
+            });
+            assert_eq!(lead, -1);
+        }
+        assert_eq!(feed(&mut window, 2, 0, |_| 1), 1);
+    }
+
+    #[test]
+    fn a_borderline_tail_can_only_hold_recovery_for_one_window() {
+        let mut window = LeadWindow::new();
+        assert_eq!(feed(&mut window, 2, 0, |i| if i < 5 { 5 } else { 2 }), -1);
+        assert_eq!(feed(&mut window, 2, 0, |i| if i < 5 { 4 } else { 1 }), -1);
+        let borderline = |i| if i < 4 { 3 } else { 0 };
+        assert_eq!(feed(&mut window, 2, 0, borderline), 0);
+        assert_eq!(feed(&mut window, 2, 0, borderline), 2);
     }
 
     #[test]

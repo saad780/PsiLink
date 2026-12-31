@@ -847,6 +847,38 @@ fn startup_pacing_ab() {
 }
 
 #[test]
+fn turns_recovered_after_three_steps_do_not_keep_jumping_the_clock() {
+    // Model a lossy uplink by delaying a tenth of the turns until redundant copies
+    // arrive three steps later. The other player has a clean link to another relay.
+    let scenario = Scenario {
+        name: "delayed recovery",
+        link_us: [15_000, 15_000],
+        hop_us: 90_000,
+        jitter: [
+            Jitter {
+                percent: 10,
+                min_us: 3 * STEP_US,
+                max_us: 3 * STEP_US,
+            },
+            NO_JITTER,
+        ],
+        buffer: 5,
+        outage: None,
+        measured_from: START_STEPS - 1,
+    };
+    let outcomes = simulate(
+        &scenario,
+        ClockStart::HomeRelay,
+        Rules::Fixed,
+        Measure::Final,
+        60_000,
+    );
+    let jumps: u32 = outcomes.iter().map(|x| x.skipped + x.held).sum();
+    assert!(jumps <= 24, "{outcomes:?}");
+    assert!(outcomes.iter().all(|x| x.worst_rollback < LIMIT));
+}
+
+#[test]
 fn an_outage_before_pacing_settles() {
     // The other player's turns stop reaching the relays a few steps before this one's prediction
     // limit, so it sends turns for steps the coming stop will move before stalling.

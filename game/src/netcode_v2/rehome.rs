@@ -218,8 +218,15 @@ impl RehomeProvider for ServerRehome {
     }
 }
 
-/// Splits a re-home target's candidates into the address the driver dials first and the fallbacks
-/// behind it, in descriptor order. The lead is the first address matching both the family and the
+/// A reconnect tries addresses serially. If the working address family disappeared,
+/// try the other family on the port that got through before trying unproven ports.
+pub(super) fn fallback_addrs(addrs: &[SocketAddr], lead: SocketAddr) -> Vec<SocketAddr> {
+    let mut rest: Vec<_> = addrs.iter().copied().filter(|&addr| addr != lead).collect();
+    rest.sort_by_key(|addr| addr.port() != lead.port() || addr.is_ipv6() == lead.is_ipv6());
+    rest
+}
+
+/// The lead is the first address matching both the family and the
 /// port the home dial connected over (a network that only let one port through will likely do the
 /// same to the replacement), else the first of that family, else the descriptor's most-preferred
 /// address. `None` only for an empty candidate list.
@@ -233,13 +240,7 @@ fn order_dial_addrs(
         .position(|addr| same_family(addr) && addr.port() == home_connected.port())
         .or_else(|| addrs.iter().position(same_family))
         .or((!addrs.is_empty()).then_some(0))?;
-    let fallbacks = addrs
-        .iter()
-        .enumerate()
-        .filter(|&(i, _)| i != lead)
-        .map(|(_, &addr)| addr)
-        .collect();
-    Some((addrs[lead], fallbacks))
+    Some((addrs[lead], fallback_addrs(addrs, addrs[lead])))
 }
 
 /// Builds the re-home provider, which authenticates its SB-server requests the way the
@@ -364,11 +365,10 @@ mod tests {
         let v4 = addr("203.0.113.7:14900");
         let v6_443 = addr("[2001:db8::1]:443");
         let v4_443 = addr("203.0.113.7:443");
-        // A client that only got through on 443 starts the replacement there; everything else
-        // stays behind it in descriptor order.
+        // A client that only got through on 443 tries both families there first.
         assert_eq!(
             order_dial_addrs(&[v6, v4, v6_443, v4_443], addr(HOME_V4_443)),
-            Some((v4_443, vec![v6, v4, v6_443]))
+            Some((v4_443, vec![v6_443, v6, v4]))
         );
         // A replacement that doesn't serve that port still leads with the family.
         assert_eq!(

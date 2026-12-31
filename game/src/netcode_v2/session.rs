@@ -239,12 +239,7 @@ pub async fn establish_session(
     let reconnect = Reconnect {
         endpoint: ClientEndpoint::from_endpoint(endpoint.endpoint().clone()),
         relay_addr,
-        fallback_addrs: home
-            .addrs
-            .iter()
-            .copied()
-            .filter(|&addr| addr != relay_addr)
-            .collect(),
+        fallback_addrs: rehome::fallback_addrs(&home.addrs, relay_addr),
         server_name: home.server_name.clone(),
         // Seeds the driver's current-relay tracking: the home relay is what a first death names dead.
         relay_id: setup.home_relay.relay_id,
@@ -474,11 +469,15 @@ pub fn establish_sessionless(local_user_id: SbUserId, has_computers: bool) {
 /// and later candidates rarely even start.
 const DIAL_STAGGER: Duration = Duration::from_millis(250);
 
-/// How long a candidate that failed rests before it is redialed. Long enough not to hammer a
-/// relay that is refusing us (every refused dial still costs it a QUIC handshake), short enough
-/// that the first redial lands after a transient failure — a dial racing the coordinator's
-/// session provisioning to the relay, a momentary path drop — has likely passed.
-const DIAL_RETRY_BACKOFF: Duration = Duration::from_secs(1);
+/// A refusal at launch can race session provisioning. Retry promptly, then back off per
+/// address to limit handshake load during an outage. Spread players in the same match out.
+const DIAL_RETRY_BACKOFF: Duration = Duration::from_millis(250);
+const MAX_DIAL_BACKOFF: Duration = Duration::from_secs(2);
+
+fn dial_retry_delay(base: Duration, failures: u32, slot: SlotId) -> Duration {
+    let delay = base.saturating_mul(1 << failures.min(3));
+    delay.min(MAX_DIAL_BACKOFF) + Duration::from_millis(u64::from(slot.0 % 8) * 15)
+}
 
 /// How long past the start of the race new redials keep being scheduled; dials already in flight
 /// at the cutoff still run to their own deadlines. A single failed dial must not fail the whole
@@ -537,8 +536,8 @@ pub fn error_with_root_cause(error: &dyn std::error::Error) -> String {
 /// Dials one relay by racing its candidate addresses ([`RelayTarget::addrs`], preference order):
 /// the first candidate starts immediately, each later one after [`DIAL_STAGGER`] — or as soon as
 /// an earlier candidate fails outright — and the first dial to complete its handshake wins.
-/// A candidate whose failure is [worth retrying](dial_worth_retrying) redials (after
-/// [`DIAL_RETRY_BACKOFF`] of rest) until [`DIAL_RETRY_WINDOW`] closes, so one transient failure
+/// A candidate whose failure is [worth retrying](dial_worth_retrying) redials with backoff
+/// until [`DIAL_RETRY_WINDOW`] closes, so one transient failure
 /// on an address family cannot fail the whole game load while a later attempt would succeed —
 /// which matters doubly for a client whose other family is unusable and has no second candidate
 /// to fall back to. Losing dials are dropped, which closes their connections; the relay refuses
@@ -577,16 +576,19 @@ async fn connect_relay_with_timing(
     let retry_cutoff = tokio::time::Instant::now() + retry_window;
     // `delay` lets a redial carry its own rest into the race: a resting redial is just another
     // in-flight future, so the select needs no separate retry queue.
-    let dial = |addr: SocketAddr, delay: Duration| async move {
-        tokio::time::sleep(delay).await;
+    let slot = identity.token().claims.slot;
+    let dial = |addr: SocketAddr, attempt: u32, delay: Duration| async move {
+        if !delay.is_zero() {
+            tokio::time::sleep(delay).await;
+        }
         match endpoint.connect(addr, &relay.server_name, identity).await {
             Ok(link) => Ok((link, addr)),
-            Err(e) => Err((addr, e)),
+            Err(e) => Err((addr, attempt, e)),
         }
     };
     let mut in_flight = FuturesUnordered::new();
     // `RelayTarget::addrs` is guaranteed non-empty by `resolve_relay`.
-    in_flight.push(dial(relay.addrs[0], Duration::ZERO));
+    in_flight.push(dial(relay.addrs[0], 0, Duration::ZERO));
     let mut next_idx = 1;
     let stagger = tokio::time::sleep(DIAL_STAGGER);
     tokio::pin!(stagger);
@@ -604,19 +606,20 @@ async fn connect_relay_with_timing(
         tokio::select! {
             Some(result) = in_flight.next() => match result {
                 Ok(won) => return Ok(won),
-                Err((addr, e)) => {
+                Err((addr, attempt, e)) => {
                     debug!("netcode v2 dial to {addr} failed: {}", error_with_root_cause(&e));
                     if next_idx < relay.addrs.len() {
                         // A candidate failing outright is a stronger signal than the stagger
                         // elapsing: start the next one now and push the stagger out behind it.
-                        in_flight.push(dial(relay.addrs[next_idx], Duration::ZERO));
+                        in_flight.push(dial(relay.addrs[next_idx], 0, Duration::ZERO));
                         next_idx += 1;
                         stagger.as_mut().reset(tokio::time::Instant::now() + DIAL_STAGGER);
                     }
+                    let delay = dial_retry_delay(retry_backoff, attempt, slot);
                     if dial_worth_retrying(&e)
-                        && tokio::time::Instant::now() + retry_backoff < retry_cutoff
+                        && tokio::time::Instant::now() + delay < retry_cutoff
                     {
-                        in_flight.push(dial(addr, retry_backoff));
+                        in_flight.push(dial(addr, attempt + 1, delay));
                     }
                     if dial_timed_out(&e) {
                         last_timeout = Some(e);
@@ -635,7 +638,7 @@ async fn connect_relay_with_timing(
                 }
             },
             _ = stagger.as_mut(), if next_idx < relay.addrs.len() => {
-                in_flight.push(dial(relay.addrs[next_idx], Duration::ZERO));
+                in_flight.push(dial(relay.addrs[next_idx], 0, Duration::ZERO));
                 next_idx += 1;
                 stagger.as_mut().reset(tokio::time::Instant::now() + DIAL_STAGGER);
             }
@@ -1013,6 +1016,15 @@ mod tests {
         assert_eq!(winner, relay_addr);
     }
 
+    #[test]
+    fn relay_retries_back_off_and_spread_players_across_the_retry_interval() {
+        let delays = [0, 1, 2, 3, 4, 30]
+            .map(|attempt| dial_retry_delay(DIAL_RETRY_BACKOFF, attempt, SlotId(0)).as_millis());
+        assert_eq!(delays, [250, 500, 1000, 2000, 2000, 2000]);
+        let last = dial_retry_delay(DIAL_RETRY_BACKOFF, 0, SlotId(7));
+        assert!(last > DIAL_RETRY_BACKOFF && last < Duration::from_millis(500));
+    }
+
     #[tokio::test]
     async fn a_refused_dial_is_redialed_until_it_succeeds() {
         // The relay refuses the first two connections after their QUIC handshakes —
@@ -1039,7 +1051,7 @@ mod tests {
 
         assert_eq!(winner, relay_addr);
         assert!(
-            elapsed >= 2 * backoff,
+            elapsed >= 3 * backoff,
             "two refusals rest out two backoffs before the winning attempt \
              (elapsed {elapsed:?})",
         );
