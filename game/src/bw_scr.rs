@@ -169,7 +169,7 @@ pub struct BwScr {
     first_active_unit: Value<*mut bw::Unit>,
     first_player_unit: Value<*mut *mut bw::Unit>,
     selection: selection::SelectionState,
-    building_clicks: Option<rally::BuildingClicks>,
+    map_clicks: rally::MapClicks,
     sprites_by_y_tile: Value<*mut *mut scr::Sprite>,
     sprites_by_y_tile_end: Value<*mut *mut scr::Sprite>,
     sprite_x: (Value<*mut *mut scr::Sprite>, u32, scarf::MemAccessSize),

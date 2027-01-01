@@ -1765,7 +1765,7 @@ impl OverlayState {
             // goes, or a key pressed right after the menu's own goes to SC:R's hidden menu instead
             // of the overlay's.
             if hotkey_presses::activates_waiting_presses(msg) {
-                self.rally.before_input(self.screen_size.0 as f32);
+                self.rally.before_input();
                 if self.sync_native_dialogs(first_dialog) {
                     self.capture = self.shell.capture();
                 }

@@ -1,6 +1,6 @@
 {
   "name": "shieldbattery",
-  "version": "12.11.2",
+  "version": "12.11.3",
   "private": true,
   "description": "PsiLink private multiplayer for StarCraft: Remastered on Windows and Linux with Wine.",
   "keywords": [

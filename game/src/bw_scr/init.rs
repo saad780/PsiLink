@@ -615,16 +615,17 @@ impl BwScr {
             .cursor_scale_factor()
             .ok_or("cursor_scale_factor")?;
         let select_units = analysis.select_units().ok_or("select_units")?;
-        let building_clicks = match (analysis.is_selecting(), analysis.find_unit_for_click()) {
-            (Some(selecting), Some(find)) => Some(super::rally::BuildingClicks {
-                is_selecting: Value::new(ctx, selecting),
-                find_unit_for_click: unsafe { mem::transmute(find.0) },
+        let map_clicks = super::rally::MapClicks {
+            is_selecting: analysis.is_selecting().map(|v| Value::new(ctx, v)),
+            find_unit_for_click: analysis.find_unit_for_click().map(|find| unsafe {
+                mem::transmute::<usize, unsafe extern "C" fn(u32, u32) -> *mut bw::Unit>(
+                    find.0 as usize,
+                )
             }),
-            _ => {
-                warn!("Map selection unavailable, disabling Shift-click for buildings");
-                None
-            }
         };
+        if map_clicks.is_selecting.is_none() || map_clicks.find_unit_for_click.is_none() {
+            warn!("Map selection unavailable, disabling Shift-click for buildings");
+        }
         let lookup_sound_id = analysis.lookup_sound_id().ok_or("lookup_sound")?;
         let play_sound = analysis.play_sound().ok_or("play_sound")?;
         let print_text_addr = analysis.print_text().ok_or("print_text")?;
@@ -755,7 +756,7 @@ impl BwScr {
                 selection_visuals,
                 selection_visual_pools,
             ),
-            building_clicks,
+            map_clicks,
             sprites_by_y_tile: Value::new(ctx, sprites_by_y_tile),
             sprites_by_y_tile_end: Value::new(ctx, sprites_by_y_tile_end),
             sprite_x: (
