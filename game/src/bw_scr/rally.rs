@@ -15,6 +15,8 @@ use bw_dat::{Unit, UnitArray, unit};
 use egui::{Color32, Modifiers, Pos2, Rect, pos2};
 use overlay_ui::observer::{SelectedUnitClick, render_player_selection};
 use parking_lot::Mutex;
+use std::cell::Cell;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 pub(super) use larva::select_larva;
@@ -67,6 +69,16 @@ fn only_the_pending_local_camera_request_can_extend_zoom() {
 }
 
 static ACTIVE: Mutex<Option<Selection>> = Mutex::new(None);
+
+/// How many selections SC:R itself has sent. It sends one when a mouse release changes what is
+/// selected, and never for a release it took as the target of an order, so a change in this count
+/// across a release is the game's own word that the release selected something.
+static NATIVE_SELECTS: AtomicU32 = AtomicU32::new(0);
+
+thread_local! {
+    /// Set while a selection made here is sent, which passes through the same hook as SC:R's own.
+    static SENDING_SELECTION: Cell<bool> = const { Cell::new(false) };
+}
 
 /// Whether F2 selects the army and whether F3 cycles idle workers, as the player last left each.
 /// Both are SC:R's own keys for jumping to a saved view, so they stay the game's until the player
@@ -159,7 +171,9 @@ impl Selection {
             // A player's selection must be tracked through rollback, even when a hotkey
             // or an extended drag made it. Send the full primary batch on the wire.
             (game.selection.select_units)(primary.len(), primary.as_ptr(), 0, 0);
+            SENDING_SELECTION.set(true);
             (game.send_command)(command.as_ptr(), command.len());
+            SENDING_SELECTION.set(false);
         }
         // Even a single corrected map pick can receive an order before the
         // simulation catches up. Keep it until the player changes selection.
@@ -194,21 +208,23 @@ pub(super) fn expand(command: &[u8]) -> Option<Vec<Vec<u8>>> {
     if mining::sending() {
         return None;
     }
+    let selects = matches!(
+        op,
+        id::SELECT
+            | id::SELECT_EXTENDED
+            | id::SELECT_ADD
+            | id::SELECT_ADD_EXTENDED
+            | id::SELECT_REMOVE
+            | id::SELECT_REMOVE_EXTENDED
+    ) || (op == id::HOTKEY && command.get(1) == Some(&1));
+    if selects && !SENDING_SELECTION.get() {
+        NATIVE_SELECTS.fetch_add(1, Ordering::Relaxed);
+    }
     let mut active = ACTIVE.lock();
     mining::manual_order(op, active.as_ref());
     let selection = active.as_mut()?;
     match op {
-        id::SELECT
-        | id::SELECT_EXTENDED
-        | id::SELECT_ADD
-        | id::SELECT_ADD_EXTENDED
-        | id::SELECT_REMOVE
-        | id::SELECT_REMOVE_EXTENDED
-        | id::LEAVE_GAME => {
-            *active = None;
-            return None;
-        }
-        id::HOTKEY if command.get(1) == Some(&1) => {
+        _ if selects || op == id::LEAVE_GAME => {
             *active = None;
             return None;
         }
@@ -299,6 +315,8 @@ impl MapClicks {
             .map(|v| unsafe { v.resolve() != 0 })
     }
 
+    /// The unit under a point of the map. Without SC:R's own hit test, the first unit whose
+    /// bounds hold the point stands in for it, which is exact for buildings.
     fn hit(&self, map: Pos2) -> Option<Unit> {
         let game = bw::get_bw();
         unsafe {
@@ -307,7 +325,10 @@ impl MapClicks {
             {
                 return None;
             }
-            Unit::from_ptr(self.find_unit_for_click?(map.x as u32, map.y as u32))
+            match self.find_unit_for_click {
+                Some(find) => Unit::from_ptr(find(map.x as u32, map.y as u32)),
+                None => game.active_units().find(|&u| unit_bounds(u).contains(map)),
+            }
         }
     }
 }
@@ -323,39 +344,25 @@ struct MapInput {
 }
 
 impl MapInput {
-    /// Take the visible set before SC:R processes the release. The next frame can
-    /// have both a different camera and different positions for the same units.
-    fn type_candidates(
-        &self,
-        projection: Projection,
-        map: Pos2,
-        hit: Option<Unit>,
-        enabled: u32,
-    ) -> Vec<(u32, bool)> {
-        let visible = projection.visible();
-        let kind = hit.map(|u| selection_kind(u.id()));
+    /// The player's own unit or building under the pointer, by the game's own hit test.
+    fn own_hit(&self) -> Option<u32> {
+        self.hit
+            .filter(|&u| available(u, self.player))
+            .map(|u| self.array.to_unique_id(u))
+    }
+
+    /// The player's units and buildings the view shows, each with the kind it is selected as, in
+    /// the order SC:R keeps them. Taken as the button comes up: by the next frame both the camera
+    /// and the units can have moved.
+    fn visible(&self, projection: Projection) -> Vec<(u32, bw_dat::UnitId)> {
+        let view = projection.visible();
         self.units
             .filter(|&u| {
-                let id = u.id();
-                let allowed = if id.is_building() {
-                    enabled & BUILDINGS != 0
-                } else {
-                    projection.wide || enabled & LIMIT != 0
-                };
-                allowed
-                    && kind.is_none_or(|k| k == selection_kind(id))
-                    && available(u, self.player)
-                    && (Some(u) == hit
-                        || projection.view.contains(&u.position())
-                        || (!id.is_building() && visible.intersects(unit_bounds(u))))
+                available(u, self.player)
+                    && (projection.view.contains(&u.position())
+                        || (!u.id().is_building() && view.intersects(unit_bounds(u))))
             })
-            .map(|u| {
-                // When native hit testing is unavailable, allow for artwork
-                // that extends a little beyond a unit's collision bounds.
-                let near =
-                    hit.map_or_else(|| unit_bounds(u).expand(16.0).contains(map), |hit| hit == u);
-                (self.array.to_unique_id(u), near)
-            })
+            .map(|u| (self.array.to_unique_id(u), selection_kind(u.id())))
             .collect()
     }
 
@@ -495,7 +502,6 @@ mod building_click_tests {
                     height: 480,
                 },
                 width: 1600.0,
-                wide: true,
             }),
             ..Default::default()
         };
@@ -518,12 +524,15 @@ mod building_click_tests {
         controls.test_pointer(pos2(130.0, 100.0), false, Modifiers::SHIFT);
         assert!(matches!(
             controls.pending.as_slice(),
-            [Action::Box(DragSelection { saved: Some(_), .. })]
+            [Action::Box(BoxGesture {
+                adds_to: Some(_),
+                ..
+            })]
         ));
     }
 
     #[test]
-    fn building_clicks_work_independently_of_the_expanded_unit_limit() {
+    fn both_clicks_of_a_double_click_are_noted_whatever_the_unit_limit() {
         let pos = pos2(200.0, 100.0);
         for cap in [12, 24, 48] {
             let enabled = controls(VERSION | BUILDINGS | ((cap - 12) << 9));
@@ -538,7 +547,6 @@ mod building_click_tests {
                         height: 480,
                     },
                     width: 1600.0,
-                    wide: false,
                 }),
                 ..Controls::default()
             };
@@ -550,8 +558,7 @@ mod building_click_tests {
                 controls.pending.as_slice(),
                 [Action::Click(..), Action::Click(..)]
             ));
-            let candidates = (1..=60).map(|tag| (tag, tag == 60));
-            let selected = extend_type_selection(&[60], candidates, limit(enabled)).unwrap();
+            let selected = extended(&[60], 1..=60, limit(enabled));
             assert_eq!(selected.len(), cap as usize);
             assert_eq!(selected[0], 60);
             assert!(!selected[1..].contains(&60));
@@ -573,38 +580,6 @@ mod building_click_tests {
         assert!(!click(20, 120.0, 200).follows(&first, interval));
         assert!(!click(20, 100.0, 401).follows(&first, interval));
     }
-
-    #[test]
-    fn each_zerg_base_selects_all_tiers_with_the_clicked_base_first() {
-        let buildings = [
-            (1, unit::HATCHERY),
-            (2, unit::LAIR),
-            (3, unit::HIVE),
-            (4, unit::HATCHERY),
-            (5, unit::SPAWNING_POOL),
-            (6, unit::NEXUS),
-            (7, unit::NEXUS),
-        ];
-        for (clicked, id) in buildings {
-            let matches = buildings
-                .into_iter()
-                .filter(|&(_, other)| selection_kind(other) == selection_kind(id))
-                .map(|(tag, _)| (tag, tag == clicked));
-            let tags = extend_type_selection(&[clicked], matches, limit(BUILDINGS));
-            match clicked {
-                1..=4 => {
-                    let mut tags = tags.unwrap();
-                    assert_eq!(tags[0], clicked);
-                    tags.sort_unstable();
-                    assert_eq!(tags, [1, 2, 3, 4]);
-                }
-                5 => assert!(tags.is_none()),
-                6 => assert_eq!(tags.unwrap(), [6, 7]),
-                7 => assert_eq!(tags.unwrap(), [7, 6]),
-                _ => unreachable!(),
-            }
-        }
-    }
 }
 
 /// A drag can scroll the view between its endpoints. Project each corner through the
@@ -613,7 +588,6 @@ mod building_click_tests {
 struct Projection {
     view: MapView,
     width: f32,
-    wide: bool,
 }
 
 impl Projection {
@@ -633,9 +607,11 @@ impl Projection {
 struct DragStart {
     screen: Pos2,
     map: Pos2,
+    /// The whole group selected as the button went down, when it is one made here.
     saved: Vec<u32>,
     modifiers: Modifiers,
-    unit: Option<u32>,
+    /// The player's own unit or building under the pointer.
+    hit: Option<u32>,
 }
 
 impl DragStart {
@@ -644,23 +620,35 @@ impl DragStart {
     }
 }
 
-struct DragSelection {
+/// A box dragged over the map, as it stood when the button came up. SC:R handles the release
+/// after that, and what it selected is read back before anything is added to it.
+struct BoxGesture {
+    /// The player's units and buildings the box touched.
     found: Vec<u32>,
-    before: Vec<u32>,
-    confirmed: bool,
-    saved: Option<Vec<u32>>,
-    wide: bool,
+    /// With Shift held, the selection the box adds to: the whole group when it is one made here.
+    adds_to: Option<Vec<u32>>,
+    /// Whether SC:R had its selection box up, when that can be read.
+    selecting: Option<bool>,
+    /// [`NATIVE_SELECTS`] before SC:R handled the release.
+    selects: u32,
 }
 
-fn in_box(rect: Rect, u: Unit, wide: bool) -> bool {
+/// A click on the map that didn't become a drag, as it stood when the button came up.
+struct ClickGesture {
+    pos: Pos2,
+    time: Instant,
+    /// The player's own unit or building under the pointer at the release, or else at the press.
+    hit: Option<u32>,
+    ctrl: bool,
+    visible: Vec<(u32, bw_dat::UnitId)>,
+    /// [`NATIVE_SELECTS`] before SC:R handled the release.
+    selects: u32,
+}
+
+/// SC:R's own box takes every unit it touches, not only those whose middle is inside it.
+fn in_box(rect: Rect, u: Unit) -> bool {
     let pos = u.position();
-    if rect.contains(pos2(pos.x.into(), pos.y.into())) {
-        return true;
-    }
-    if !wide && u.id().is_building() {
-        return false;
-    }
-    rect.intersects(unit_bounds(u))
+    rect.contains(pos2(pos.x.into(), pos.y.into())) || rect.intersects(unit_bounds(u))
 }
 
 fn unit_bounds(u: Unit) -> Rect {
@@ -678,9 +666,9 @@ enum Action {
     Cycle,
     /// A number key: the group, whether Ctrl and Shift were held, and when it was pressed.
     Group(usize, bool, bool, Instant),
-    Click(ClickSelection),
+    Click(ClickGesture),
     ToggleBuilding(Vec<u32>, u32),
-    Box(DragSelection),
+    Box(BoxGesture),
 }
 
 #[derive(Default)]
@@ -747,38 +735,31 @@ impl Controls {
         let Some(projection) = self.projection else {
             return;
         };
-        if !self.can_use_keys || (!projection.wide && self.enabled & (LIMIT | BUILDINGS) == 0) {
+        // SC:R's own selection is complete unless the lobby allows more than it can hold.
+        if !self.can_use_keys || self.enabled & (LIMIT | BUILDINGS) == 0 {
             return;
         }
         let game = bw::get_bw();
         let clicks = &game.map_clicks;
-        let map = projection.map_point(pos);
         let player = unsafe { game.local_unique_player_id.resolve() as u8 };
         let Some(array) = (unsafe { game.unit_array() }) else {
             self.cancel_drag();
             return;
-        };
-        let selecting = clicks.selecting();
-        let test_hit = if pressed {
-            modifiers == Modifiers::NONE && selecting.is_some()
-        } else {
-            selecting == Some(true)
-                && self
-                    .start
-                    .as_ref()
-                    .is_some_and(|start| start.rect(pos, map).is_none())
         };
         let input = MapInput {
             player,
             array,
             units: unsafe { game.active_units() },
             client: unsafe { game.client_selection() },
-            selecting,
-            hit: test_hit.then(|| clicks.hit(map)).flatten(),
+            selecting: clicks.selecting(),
+            hit: clicks.hit(projection.map_point(pos)),
         };
         self.map_pointer(projection, pos, pressed, modifiers, input);
     }
 
+    /// Notes a press or release of the left button over the map. SC:R handles the message after
+    /// this, so a release is only recorded here: what it adds to SC:R's own selection is decided
+    /// once SC:R has made that selection, in [`Self::apply_selection`].
     fn map_pointer(
         &mut self,
         projection: Projection,
@@ -789,14 +770,6 @@ impl Controls {
     ) {
         let map = projection.map_point(pos);
         if pressed {
-            let unit = input
-                .hit
-                .filter(|&u| {
-                    modifiers == Modifiers::NONE
-                        && available(u, input.player)
-                        && !u.id().is_building()
-                })
-                .map(|u| input.array.to_unique_id(u));
             self.start = Some(DragStart {
                 screen: pos,
                 map,
@@ -806,62 +779,50 @@ impl Controls {
                     .map(|s| s.tags.clone())
                     .unwrap_or_default(),
                 modifiers,
-                unit,
+                hit: input.own_hit(),
             });
             return;
         }
         let Some(start) = self.start.take() else {
             return;
         };
-        // Only a real map selection has SC:R's selection drag active just before mouse-up.
-        // An attack target, placement or console click can have just as much mouse motion.
-        if input.selecting == Some(false) {
-            self.last_click = None;
-            return;
-        }
+        let selects = NATIVE_SELECTS.load(Ordering::Relaxed);
         if let Some(rect) = start.rect(pos, map) {
-            // A simulation step can run before the next draw or input. Keep the hits from
-            // this mouse-up, then check their generation and ownership again when applying.
-            let found = input
-                .units
-                .filter(|&u| available(u, input.player) && in_box(rect, u, projection.wide))
-                .map(|u| input.array.to_unique_id(u))
-                .collect();
-            self.pending.push(Action::Box(DragSelection {
-                found,
-                before: input.selected(),
-                confirmed: input.selecting == Some(true),
-                saved: modifiers.shift.then_some(start.saved),
-                wide: projection.wide,
-            }));
-        } else if !modifiers.shift {
-            let visible = projection.visible();
-            if !visible.contains(map) {
-                self.last_click = None;
+            self.last_click = None;
+            // An attack target, a building placement or a drag that began on the console can move
+            // the mouse just as far, and SC:R has no selection box up for any of them.
+            if input.selecting == Some(false) {
                 return;
             }
-            let hit = match input.hit {
-                Some(unit) => available(unit, input.player).then_some(unit),
-                None if modifiers == Modifiers::NONE => start
-                    .unit
-                    .and_then(|tag| resolve(input.array, tag, input.player)),
-                None => None,
-            };
-            let click = ClickSelection {
+            let found = input
+                .units
+                .filter(|&u| available(u, input.player) && in_box(rect, u))
+                .map(|u| input.array.to_unique_id(u))
+                .collect();
+            let adds_to = modifiers.shift.then(|| match start.saved.is_empty() {
+                true => input.selected(),
+                false => start.saved,
+            });
+            self.pending.push(Action::Box(BoxGesture {
+                found,
+                adds_to,
+                selecting: input.selecting,
+                selects,
+            }));
+        } else if !projection.visible().contains(map) {
+            self.last_click = None;
+        } else if !modifiers.shift {
+            self.pending.push(Action::Click(ClickGesture {
                 pos,
                 time: Instant::now(),
-                hit: hit.map(|u| input.array.to_unique_id(u)),
-                before: input.selected(),
-                plain: modifiers == Modifiers::NONE && start.modifiers == Modifiers::NONE,
+                hit: input.own_hit().or(start.hit),
                 ctrl: modifiers.ctrl,
-                wide: projection.wide,
-                candidates: input.type_candidates(projection, map, hit, self.enabled),
-            };
-            self.pending.push(Action::Click(click));
+                visible: input.visible(projection),
+                selects,
+            }));
         } else {
             self.last_click = None;
             if self.enabled & BUILDINGS != 0
-                && input.selecting == Some(true)
                 && start.modifiers == Modifiers::SHIFT
                 && modifiers == Modifiers::SHIFT
                 && let Some(action) = input.shift_building_click(start.saved)
@@ -988,7 +949,6 @@ impl Controls {
         self.projection = Some(Projection {
             view: bw.map_view,
             width,
-            wide: bw.view_height < 1.0,
         });
         self.camera.fit_window(bw.view_height);
         self.zoom(bw);
@@ -1020,13 +980,18 @@ impl Controls {
     }
 
     fn apply_selection(&mut self, player: u8, array: UnitArray, client: &[Option<Unit>; 12]) {
-        let mut current: Vec<_> = client
-            .iter()
-            .flatten()
-            .copied()
-            .filter(|&u| available(u, player))
-            .map(|u| array.to_unique_id(u))
-            .collect();
+        let own = |client: &[Option<Unit>; 12]| -> Vec<u32> {
+            client
+                .iter()
+                .flatten()
+                .copied()
+                .filter(|&u| available(u, player))
+                .map(|u| array.to_unique_id(u))
+                .collect()
+        };
+        // SC:R's own selection, and the whole group when it shows only the first of one.
+        let mut native = own(client);
+        let mut current = native.clone();
         let extended = {
             let mut active = ACTIVE.lock();
             if active
@@ -1049,6 +1014,7 @@ impl Controls {
                     && production::promote_available(&mut tags, array, player);
                 if self.reset || tags.len() != before || promoted {
                     self.install(&tags, player, array);
+                    native = own(&unsafe { bw::get_bw().client_selection() });
                 }
                 current = tags;
             }
@@ -1200,30 +1166,39 @@ impl Controls {
                     tags
                 }
                 Action::Click(click) => {
+                    let changed = NATIVE_SELECTS.load(Ordering::Relaxed) != click.selects;
+                    let interval = unsafe { winapi::um::winuser::GetDoubleClickTime() };
                     let tags = click.select(
-                        array,
-                        player,
-                        client,
-                        &current,
+                        &native,
+                        changed,
                         self.enabled,
+                        Duration::from_millis(interval.into()),
                         &mut self.last_click,
+                        |tag| {
+                            resolve(array, tag, player)
+                                .map(|u| (selection_kind(u.id()), u.id().is_building()))
+                        },
                     );
-                    let Some(tags) = tags else {
-                        continue;
-                    };
-                    tags
+                    match tags {
+                        Some(tags) if !same_units(&tags, &current) => tags,
+                        _ => continue,
+                    }
                 }
                 Action::Box(drag) => {
-                    let Some(tags) = drag.select(array, player, client, &current, self.enabled)
-                    else {
-                        continue;
-                    };
-                    tags
+                    let changed = NATIVE_SELECTS.load(Ordering::Relaxed) != drag.selects;
+                    let tags = drag.select(&native, changed, self.enabled, |tag| {
+                        resolve(array, tag, player).map(|u| u.id().is_building())
+                    });
+                    match tags {
+                        Some(tags) if !same_units(&tags, &current) => tags,
+                        _ => continue,
+                    }
                 }
             };
             tags.truncate(limit(self.enabled));
             if !tags.is_empty() {
                 self.install(&tags, player, array);
+                native = own(&unsafe { bw::get_bw().client_selection() });
                 current = tags;
             }
         }
@@ -1465,181 +1440,113 @@ fn shown_in_piece(layout: &Layout, piece: usize, rect: Rect, screen: Rect) -> Re
     Rect::from_two_pos(shown(rect.min), shown(rect.max))
 }
 
-struct ClickSelection {
-    pos: Pos2,
-    time: Instant,
-    hit: Option<u32>,
-    before: Vec<u32>,
-    plain: bool,
-    ctrl: bool,
-    wide: bool,
-    candidates: Vec<(u32, bool)>,
-}
-
-impl ClickSelection {
+impl ClickGesture {
+    /// The group a click selects beyond what SC:R selected for it, if any. `native` is SC:R's own
+    /// selection now that it has handled the release, `changed` whether it selected anything for
+    /// it, `double_click` how soon a second click has to follow a first, and `kind` the kind each
+    /// unit is selected as and whether it is a building, for those the player can still select.
     fn select(
         self,
-        array: UnitArray,
-        player: u8,
-        client: &[Option<Unit>; 12],
-        current: &[u32],
+        native: &[u32],
+        changed: bool,
         enabled: u32,
+        double_click: Duration,
         last: &mut Option<Click>,
+        kind: impl Fn(u32) -> Option<(bw_dat::UnitId, bool)>,
     ) -> Option<Vec<u32>> {
         let previous = last.take();
-        let unchanged = same_selection(client, array, &self.before);
-        let clicked = self
-            .hit
-            .or_else(|| client[0].map(|u| array.to_unique_id(u)))?;
-        let unit = resolve(array, clicked, player)?;
-        let kind = selection_kind(unit.id());
-        let matches =
-            |tag| resolve(array, tag, player).is_some_and(|u| selection_kind(u.id()) == kind);
-        let click = Click {
-            tag: clicked,
-            pos: self.pos,
-            time: self.time,
+        let same_kind = |kind| {
+            self.visible
+                .iter()
+                .filter(move |&&(_, other)| other == kind)
+                .map(|&(tag, _)| tag)
         };
-        let double = previous.is_some_and(|c| {
-            let interval = unsafe { winapi::um::winuser::GetDoubleClickTime() };
-            click.follows(&c, Duration::from_millis(interval.into()))
-        });
-        let mut primary = current;
-        if unit.id().is_building() {
-            // SC:R selects a single building on either click.
-            if enabled & BUILDINGS == 0
-                || client[0] != Some(unit)
-                || !self.candidates.contains(&(clicked, true))
-            {
+        let building = self
+            .hit
+            .and_then(|tag| Some((tag, kind(tag).filter(|&(_, building)| building)?.0)));
+        if let Some((tag, clicked)) = building {
+            // SC:R selects the one building on either click of a double-click, and sends nothing
+            // for the second, so the second is told by where and when it follows the first.
+            if enabled & BUILDINGS == 0 || native != [tag] {
                 return None;
             }
-            if !double {
+            let click = Click {
+                tag,
+                pos: self.pos,
+                time: self.time,
+            };
+            if !self.ctrl && !previous.is_some_and(|first| click.follows(&first, double_click)) {
+                // A single click picks this building out of a group it leads, which SC:R can't
+                // tell from the building alone.
                 *last = Some(click);
-                return None;
+                return Some(vec![tag]);
             }
-            primary = std::slice::from_ref(&clicked);
-        } else {
-            let type_click = self.hit.is_some() && (self.ctrl || double);
-            if self.plain && self.hit.is_some() && !double {
-                *last = Some(click);
-                // A moving unit can leave the pointer before release, including
-                // one picked out of a larger group. Honor a different native pick.
-                if unchanged {
-                    return (current != [clicked]).then(|| vec![clicked]);
-                }
-            }
-            if self.wide && type_click {
-                // If the whole click missed, start from the actual hit. The
-                // previous selection can be an entirely unrelated group.
-                if unchanged && !current.contains(&clicked) {
-                    primary = std::slice::from_ref(&clicked);
-                }
-            } else if enabled & LIMIT == 0 || current.len() != 12 || (unchanged && !type_click) {
-                return None;
-            }
+            let group = extended(&[tag], same_kind(clicked), limit(enabled));
+            return (group.len() > 1).then_some(group);
         }
-        // A native hit stays in its original slot even after crossing the edge.
-        if primary.is_empty() || !primary.iter().copied().all(matches) {
+        // Only a double-click or a Ctrl-click has a click select twelve units of one kind, and
+        // SC:R stops at twelve. Without a selection of its own the click was an order's target.
+        let (selected, _) = kind(*native.first()?)?;
+        if !changed
+            || native.len() != 12
+            || native
+                .iter()
+                .any(|&tag| kind(tag).map(|(kind, _)| kind) != Some(selected))
+        {
             return None;
         }
-        let candidates = self.candidates.into_iter().filter(|&(tag, _)| matches(tag));
-        extend_type_selection(primary, candidates, limit(enabled)).or_else(|| {
-            (unchanged && !unit.id().is_building() && primary != current).then(|| primary.to_vec())
-        })
+        let group = extended(native, same_kind(selected), limit(enabled));
+        (group.len() > native.len()).then_some(group)
     }
 }
 
-fn same_selection(client: &[Option<Unit>; 12], array: UnitArray, tags: &[u32]) -> bool {
-    // A casualty between mouse-up and the next input isn't a new native selection.
-    client
-        .iter()
-        .flatten()
-        .copied()
-        .eq(tags.iter().filter_map(|&tag| array.get_by_unique_id(tag)))
-}
-
-impl DragSelection {
+impl BoxGesture {
+    /// The group a box selects beyond what SC:R selected for it, if any. `native` is SC:R's own
+    /// selection now that it has handled the release, `changed` whether it selected anything for
+    /// it, and `is_building` what each unit is, for those the player can still select.
     fn select(
         self,
-        array: UnitArray,
-        player: u8,
-        client: &[Option<Unit>; 12],
-        current: &[u32],
+        native: &[u32],
+        changed: bool,
         enabled: u32,
+        is_building: impl Fn(u32) -> Option<bool>,
     ) -> Option<Vec<u32>> {
-        let unchanged = same_selection(client, array, &self.before);
-        // Without the native drag flag, only a selection change distinguishes
-        // a drag from an attack click that travelled across the map.
-        if !self.confirmed && unchanged {
+        // When the selection box can't be read, a selection of SC:R's own tells a box from a
+        // target.
+        if !self.selecting.unwrap_or(changed) {
             return None;
         }
-        let mut found = self.found;
-        let buildings = found
+        let buildings = is_building(*native.first()?)?;
+        let same_class = |tag: &u32| is_building(*tag) == Some(buildings);
+        let base: Vec<u32> = self
+            .adds_to
+            .unwrap_or_default()
+            .into_iter()
+            .filter(same_class)
+            .collect();
+        // An empty box leaves SC:R's selection as it was, and adds nothing to it either.
+        if base.is_empty() && !changed && !native.iter().all(|tag| self.found.contains(tag)) {
+            return None;
+        }
+        let (slots, cap) = match buildings {
+            true if enabled & BUILDINGS == 0 => (1, 1),
+            true => (1, limit(enabled)),
+            false => (12, limit(enabled)),
+        };
+        // SC:R's own selection is all of the box unless it filled every slot it has.
+        let fills = native.len() == slots || !base.is_empty();
+        let more = self
+            .found
             .iter()
-            .all(|&tag| resolve(array, tag, player).is_none_or(|u| u.id().is_building()));
-        if buildings && enabled & BUILDINGS == 0 {
-            return None;
-        }
-        let matches_kind = |&tag: &u32| {
-            resolve(array, tag, player).is_some_and(|u| u.id().is_building() == buildings)
-        };
-        found.retain(matches_kind);
-        if found.is_empty() {
-            return None;
-        }
-        let base = match self.saved {
-            None => Vec::new(),
-            Some(saved) if saved.is_empty() => current.to_vec(),
-            Some(mut saved) => {
-                saved.retain(|&tag| resolve(array, tag, player).is_some());
-                saved
-            }
-        };
-        if !unchanged {
-            // Native hits can include artwork outside the collision bounds.
-            found.extend(current.iter().copied().filter(matches_kind));
-        }
-        let missed = unchanged && !current.iter().any(|tag| found.contains(tag));
-        let fill_misses = self.wide || (enabled & LIMIT != 0 && missed);
-        box_selection(
-            base,
-            &found,
-            current,
-            buildings,
-            fill_misses,
-            limit(enabled),
-        )
+            .copied()
+            .filter(|tag| fills && same_class(tag));
+        Some(extended(&base, native.iter().copied().chain(more), cap))
     }
 }
 
-/// Preserve the Shift selection and native primary order before filling any missed slots.
-fn box_selection(
-    mut selected: Vec<u32>,
-    found: &[u32],
-    current: &[u32],
-    buildings: bool,
-    fill_misses: bool,
-    cap: usize,
-) -> Option<Vec<u32>> {
-    if found.is_empty() {
-        return None;
-    }
-    for &tag in current.iter().filter(|t| found.contains(t)).chain(found) {
-        if selected.len() >= cap {
-            break;
-        }
-        if !selected.contains(&tag) {
-            selected.push(tag);
-        }
-    }
-    // A clipped box or a box over just the primary twelve can leave SC:R's
-    // selection unchanged even when the player picked only part of a stack.
-    let narrowed =
-        !buildings && (current.len() > 12 || fill_misses) && selected.len() < current.len();
-    let native_limit = if buildings { 1 } else { 12 };
-    let added = (selected.len() > native_limit || (fill_misses && !buildings))
-        && selected.iter().any(|tag| !current.contains(tag));
-    (narrowed || added).then_some(selected)
+/// Whether two selections hold the same units, in any order.
+fn same_units(a: &[u32], b: &[u32]) -> bool {
+    a.len() == b.len() && a.iter().all(|tag| b.contains(tag))
 }
 
 /// SC:R dialogs use a 480-high canvas, with the horizontal extent set by the aspect ratio.
@@ -1716,7 +1623,7 @@ mod group_recall_tests {
     }
 
     #[test]
-    fn wide_drags_include_both_edges_and_keep_the_map_origin_while_scrolling() {
+    fn drags_reach_both_edges_of_any_screen_and_keep_the_map_origin_while_scrolling() {
         for width in [2150.0, 3440.0, 5120.0] {
             for edge in [0.0, width - 1.0] {
                 let mut projection = Projection {
@@ -1727,7 +1634,6 @@ mod group_recall_tests {
                         height: 480,
                     },
                     width,
-                    wide: true,
                 };
                 let mut controls = Controls {
                     can_use_keys: true,
@@ -1746,28 +1652,6 @@ mod group_recall_tests {
                 let x = if edge == 0.0 { 61.0 } else { 1844.0 };
                 assert!(rect.contains(pos2(x, 290.0)));
             }
-        }
-    }
-
-    #[test]
-    fn wide_boxes_fill_missed_slots_in_native_order_up_to_the_lobby_limit() {
-        let found: Vec<_> = (1..=20).collect();
-        let small = &found[..2];
-        assert_eq!(
-            box_selection(vec![], small, &[2], false, true, 12),
-            Some(vec![2, 1])
-        );
-        assert_eq!(
-            box_selection(vec![3, 1], small, &[2], false, true, 12),
-            Some(vec![3, 1, 2])
-        );
-        assert_eq!(box_selection(vec![], small, &[2, 1], false, true, 12), None);
-        assert_eq!(box_selection(vec![], small, &[1], false, false, 12), None);
-        assert_eq!(box_selection(vec![], &[1], &[], true, true, 12), None);
-        for cap in [12, 16] {
-            let selected = box_selection(vec![], &found, &[20, 19], false, true, cap).unwrap();
-            assert_eq!(&selected[..2], &[20, 19]);
-            assert_eq!(&selected[2..], &found[..cap - 2]);
         }
     }
 

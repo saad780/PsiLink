@@ -25,7 +25,7 @@ impl MapInput {
     }
 }
 
-fn camera(wide: bool) -> Projection {
+fn camera() -> Projection {
     Projection {
         view: MapView {
             left: 0,
@@ -34,330 +34,309 @@ fn camera(wide: bool) -> Projection {
             height: 480,
         },
         width: 853.0,
-        wide,
+    }
+}
+
+const CASUAL: u32 = BUILDINGS | (36 << 9);
+const DOUBLE_CLICK: Duration = Duration::from_millis(500);
+
+/// Units 1 to 99 are marines, 100 to 199 zealots, 200 to 209 gateways, 210 to 219 the three tiers
+/// of zerg base in turn, and nothing else can be selected. Each with the kind it is selected as
+/// and whether it is a building: the game's own unit data isn't loaded here.
+fn kind(tag: u32) -> Option<(bw_dat::UnitId, bool)> {
+    match tag {
+        1..=99 => Some((unit::MARINE, false)),
+        100..=199 => Some((unit::ZEALOT, false)),
+        200..=209 => Some((unit::GATEWAY, true)),
+        210..=219 => {
+            let tier = [unit::HATCHERY, unit::LAIR, unit::HIVE][tag as usize % 3];
+            Some((selection_kind(tier), true))
+        }
+        _ => None,
+    }
+}
+
+fn is_building(tag: u32) -> Option<bool> {
+    kind(tag).map(|(_, building)| building)
+}
+
+fn click(hit: Option<u32>, ctrl: bool, ms: u64, visible: &[u32]) -> ClickGesture {
+    static START: std::sync::LazyLock<Instant> = std::sync::LazyLock::new(Instant::now);
+    ClickGesture {
+        pos: pos2(100.0, 100.0),
+        time: *START + Duration::from_millis(ms),
+        hit,
+        ctrl,
+        visible: visible
+            .iter()
+            .map(|&tag| (tag, kind(tag).unwrap().0))
+            .collect(),
+        selects: 0,
+    }
+}
+
+fn boxed(found: Vec<u32>, adds_to: Option<Vec<u32>>) -> BoxGesture {
+    BoxGesture {
+        found,
+        adds_to,
+        selecting: Some(true),
+        selects: 0,
     }
 }
 
 #[test]
-fn targeting_an_attack_never_selects_even_with_mouse_motion() {
+fn a_dragged_target_never_selects_but_a_still_click_is_kept_for_the_game_to_decide() {
     let mut controls = Controls::default();
     let pos = pos2(100.0, 100.0);
-    for end in [pos, pos2(140.0, 150.0)] {
-        for modifiers in [Modifiers::NONE, Modifiers::SHIFT] {
-            for (pressed, at) in [(true, pos), (false, end)] {
-                let input = MapInput {
-                    selecting: Some(false),
-                    ..MapInput::empty()
-                };
-                controls.map_pointer(camera(true), at, pressed, modifiers, input);
-            }
-            assert!(controls.start.is_none());
-            assert!(controls.pending.is_empty());
-        }
-    }
-}
-
-#[test]
-fn a_plain_click_can_catch_a_moving_attacker_without_overriding_a_release_hit() {
-    let mut sprite: bw::Sprite = unsafe { std::mem::zeroed() };
-    let mut slots: [bw::Unit; 2] = unsafe { std::mem::zeroed() };
-    slots[0].unit_id = unit::MUTALISK.0;
-    slots[1].unit_id = unit::MARINE.0;
-    for slot in &mut slots {
-        slot.flingy.sprite = &raw mut sprite;
-        slot.order = bw_dat::order::ATTACK_MOVE.0;
-    }
-    let array = unsafe { UnitArray::new(slots.as_mut_ptr(), slots.len()) };
-    let pos = pos2(100.0, 100.0);
-    let mut controls = Controls::default();
-    for (pressed_tag, other) in [(1, 2), (2, 1)] {
-        let target = array.get_by_unique_id(pressed_tag);
-        for (selecting, release_hit) in [
-            (false, None),
-            (true, array.get_by_unique_id(other)),
-            (true, None),
-        ] {
-            let press = MapInput {
-                array,
-                hit: target,
+    let mut release = |end, modifiers, selecting| {
+        for (pressed, at) in [(true, pos), (false, end)] {
+            let input = MapInput {
+                selecting,
                 ..MapInput::empty()
             };
-            controls.map_pointer(camera(false), pos, true, Modifiers::NONE, press);
-            let release = MapInput {
-                array,
-                hit: release_hit,
-                selecting: Some(selecting),
-                ..MapInput::empty()
-            };
-            controls.map_pointer(camera(false), pos, false, Modifiers::NONE, release);
-            let action = controls.pending.pop();
-            if !selecting {
-                assert!(action.is_none());
-            } else {
-                let Some(Action::Click(click)) = action else {
-                    panic!("missing click")
-                };
-                let expected = if release_hit.is_some() {
-                    other
-                } else {
-                    pressed_tag
-                };
-                assert_eq!(click.hit, Some(expected));
-                assert_eq!(
-                    click.select(array, 0, &[None; 12], &[], 0, &mut None),
-                    Some(vec![expected])
-                );
-            }
+            controls.map_pointer(camera(), at, pressed, modifiers, input);
         }
-    }
-}
-
-#[test]
-fn only_a_confirmed_drag_recovers_a_missed_small_group() {
-    let mut sprite: bw::Sprite = unsafe { std::mem::zeroed() };
-    let mut slots: [bw::Unit; 3] = unsafe { std::mem::zeroed() };
-    for slot in &mut slots {
-        slot.flingy.sprite = &raw mut sprite;
-        slot.unit_id = unit::MUTALISK.0;
-        slot.order = bw_dat::order::ATTACK_UNIT.0;
-    }
-    let array = unsafe { UnitArray::new(slots.as_mut_ptr(), slots.len()) };
-    let mut client = [None; 12];
-    client[0] = array.get_by_unique_id(1);
-    let drag = |before: Option<Vec<u32>>| DragSelection {
-        confirmed: before.is_some(),
-        before: before.unwrap_or_else(|| vec![1]),
-        found: vec![2, 3],
-        saved: None,
-        wide: false,
+        assert!(controls.start.is_none());
+        std::mem::take(&mut controls.pending)
     };
-    let enabled = 36 << 9;
+    // SC:R has no selection box up for an order's target, however far the mouse moves.
+    for modifiers in [Modifiers::NONE, Modifiers::SHIFT] {
+        assert!(release(pos2(140.0, 150.0), modifiers, Some(false)).is_empty());
+    }
+    // It has none up for a click the mouse doesn't move during either, which is how the second
+    // click of a double-click on a building arrives.
+    for selecting in [Some(false), Some(true), None] {
+        assert!(matches!(
+            release(pos, Modifiers::NONE, selecting).as_slice(),
+            [Action::Click(_)]
+        ));
+    }
+    for selecting in [Some(true), None] {
+        assert!(matches!(
+            release(pos2(140.0, 150.0), Modifiers::NONE, selecting).as_slice(),
+            [Action::Box(BoxGesture { adds_to: None, .. })]
+        ));
+        assert!(matches!(
+            release(pos2(140.0, 150.0), Modifiers::SHIFT, selecting).as_slice(),
+            [Action::Box(BoxGesture {
+                adds_to: Some(_),
+                ..
+            })]
+        ));
+    }
+}
+
+#[test]
+fn a_second_click_or_a_ctrl_click_on_a_building_selects_its_kind_on_screen() {
+    let visible = [1, 200, 201, 210, 202];
+    let select = |gesture: ClickGesture, native: &[u32], enabled, last: &mut Option<Click>| {
+        gesture.select(native, false, enabled, DOUBLE_CLICK, last, kind)
+    };
+    let alone = Some(vec![201]);
+    let group = Some(vec![201, 200, 202]);
+    // The first click is the building alone, which also takes it out of a group it leads.
+    let mut last = None;
+    let first = click(Some(201), false, 0, &visible);
+    assert_eq!(select(first, &[201], CASUAL, &mut last), alone);
+    let second = click(Some(201), false, 200, &visible);
+    assert_eq!(select(second, &[201], CASUAL, &mut last), group);
+    // A third click starts over.
+    let third = click(Some(201), false, 400, &visible);
+    assert_eq!(select(third, &[201], CASUAL, &mut last), alone);
+    let ctrl = click(Some(201), true, 5000, &visible);
+    assert_eq!(select(ctrl, &[201], CASUAL, &mut None), group);
+    for (first, (hit, ms), native, enabled, expected) in [
+        // Too late, or after a click on another building.
+        (
+            Some(201),
+            (Some(201), 501),
+            vec![201],
+            CASUAL,
+            alone.clone(),
+        ),
+        (
+            Some(200),
+            (Some(201), 200),
+            vec![201],
+            CASUAL,
+            alone.clone(),
+        ),
+        // Not on a building, or with something else selected, as while an order waits for its
+        // target.
+        (Some(201), (None, 200), vec![201], CASUAL, None),
+        (Some(201), (Some(201), 200), vec![1], CASUAL, None),
+        (Some(201), (Some(201), 200), vec![201, 200], CASUAL, None),
+        // A lobby without building groups.
+        (Some(201), (Some(201), 200), vec![201], 36 << 9, None),
+    ] {
+        let mut last = None;
+        select(
+            click(first, false, 0, &visible),
+            &native,
+            enabled,
+            &mut last,
+        );
+        let second = click(hit, false, ms, &visible);
+        assert_eq!(select(second, &native, enabled, &mut last), expected);
+    }
+    // The only building of its kind in view has nothing to be grouped with.
+    let only = click(Some(210), true, 0, &visible);
+    assert_eq!(select(only, &[210], CASUAL, &mut None), None);
+}
+
+#[test]
+fn each_zerg_base_selects_all_tiers_with_the_clicked_base_first() {
+    let visible = [210, 211, 212, 213, 200];
+    for clicked in 210..=213 {
+        let mut tags = click(Some(clicked), true, 0, &visible)
+            .select(&[clicked], false, CASUAL, DOUBLE_CLICK, &mut None, kind)
+            .unwrap();
+        assert_eq!(tags[0], clicked);
+        tags.sort_unstable();
+        assert_eq!(tags, [210, 211, 212, 213]);
+    }
+}
+
+#[test]
+fn twelve_of_a_kind_grow_past_twelve_only_when_the_game_selected_them() {
+    let visible: Vec<u32> = (1..=30).chain(100..=105).collect();
+    let native: Vec<u32> = (1..=12).rev().collect();
+    let select = |native: &[u32], changed, enabled| {
+        click(Some(5), false, 0, &visible).select(
+            native,
+            changed,
+            enabled,
+            DOUBLE_CLICK,
+            &mut None,
+            kind,
+        )
+    };
+    let all = select(&native, true, CASUAL).unwrap();
+    assert_eq!(all[..12], native);
+    assert_eq!(all[12..], (13..=30).collect::<Vec<_>>());
     assert_eq!(
-        drag(Some(vec![1])).select(array, 0, &client, &[1], enabled),
-        Some(vec![2, 3])
+        select(&native, true, BUILDINGS | (4 << 9)).unwrap().len(),
+        16
     );
-    for wide in [false, true] {
-        let unconfirmed = DragSelection { wide, ..drag(None) };
-        assert_eq!(unconfirmed.select(array, 0, &client, &[1], enabled), None);
+    // Clicking a target for an order twice in quick succession selects nothing, even with twelve
+    // of a kind selected and more of them in view.
+    assert_eq!(select(&native, false, CASUAL), None);
+    // SC:R's own selection is all there is of anything it had room for.
+    assert_eq!(select(&native[..11], true, CASUAL), None);
+    assert_eq!(select(&native, true, BUILDINGS), None);
+    let mut mixed = native.clone();
+    mixed[3] = 100;
+    assert_eq!(select(&mixed, true, CASUAL), None);
+    assert_eq!(select(&[], true, CASUAL), None);
+}
+
+#[test]
+fn a_box_adds_the_units_the_game_had_no_room_for() {
+    let native: Vec<u32> = (1..=12).rev().collect();
+    let found: Vec<u32> = (1..=20).chain(100..=103).chain([200]).collect();
+    let select = |enabled| boxed(found.clone(), None).select(&native, true, enabled, is_building);
+    let all = select(CASUAL).unwrap();
+    assert_eq!(all[..12], native);
+    assert_eq!(all[12..], (13..=20).chain(100..=103).collect::<Vec<_>>());
+    assert_eq!(select(BUILDINGS | (4 << 9)).unwrap().len(), 16);
+    assert_eq!(select(BUILDINGS).unwrap(), native);
+}
+
+#[test]
+fn a_box_the_game_had_room_for_is_left_as_the_game_selected_it() {
+    // Whatever else this side counted as inside the box, SC:R's selection of it is complete.
+    for changed in [true, false] {
+        assert_eq!(
+            boxed(vec![1, 2, 3, 4], None).select(&[1, 2, 3], changed, CASUAL, is_building),
+            Some(vec![1, 2, 3])
+        );
+    }
+}
+
+#[test]
+fn a_box_that_selects_nothing_keeps_the_group_as_it_is() {
+    let native: Vec<u32> = (1..=12).collect();
+    // Over empty ground, or over nothing SC:R selects, which leaves its selection as it was.
+    for found in [vec![], vec![50, 51]] {
+        assert_eq!(
+            boxed(found, None).select(&native, false, CASUAL, is_building),
+            None
+        );
     }
     assert_eq!(
-        drag(Some(vec![1])).select(array, 0, &client, &[1], BUILDINGS),
+        boxed(vec![1, 2], None).select(&[], true, CASUAL, is_building),
         None
     );
-    // A unit in the old group died and its slot is now occupied by another attacker.
-    slots[2].minor_unique_index = 1;
-    let array = unsafe { UnitArray::new(slots.as_mut_ptr(), slots.len()) };
-    assert_eq!(
-        drag(Some(vec![1, 3])).select(array, 0, &client, &[1], enabled),
-        Some(vec![2])
-    );
 }
 
 #[test]
-fn a_drag_keeps_attackers_that_move_before_the_next_input() {
-    let mut sprite: bw::Sprite = unsafe { std::mem::zeroed() };
-    let mut slots: [bw::Unit; 16] = unsafe { std::mem::zeroed() };
-    let array = unsafe { UnitArray::new(slots.as_mut_ptr(), slots.len()) };
-    for (i, slot) in slots.iter_mut().enumerate() {
-        slot.flingy.sprite = &raw mut sprite;
-        slot.flingy.position = bw::Point { x: 110, y: 120 };
-        if i < 15 {
-            slot.flingy.next = unsafe { array.ptr().add(i + 1).cast() };
-        }
-        slot.unit_id = if i % 2 == 0 {
-            unit::MUTALISK.0
-        } else {
-            unit::MARINE.0
-        };
-        slot.order = bw_dat::order::ATTACK_UNIT.0;
-    }
-    slots[15].player = 1;
-    let mut controls = Controls::default();
-    for wide in [false, true] {
-        let projection = camera(wide);
-        for (pressed, pos) in [(true, pos2(100.0, 100.0)), (false, pos2(130.0, 130.0))] {
-            let input = MapInput {
-                array,
-                // SC:R also hit the leading unit's artwork outside the collision bounds.
-                units: bw::unit::UnitIterator::new(array.get_by_unique_id(2)),
-                ..MapInput::empty()
-            };
-            controls.map_pointer(projection, pos, pressed, Modifiers::NONE, input);
-        }
-        let Some(Action::Box(drag)) = controls.pending.pop() else {
-            panic!("missing drag")
-        };
-        assert_eq!(drag.found, (2..=15).collect::<Vec<_>>());
-        slots[12].flingy.position.x = 160;
-        slots[13].flingy.position.y = 165;
-        slots[14].minor_unique_index = 1;
-        let client = std::array::from_fn(|i| array.get_by_unique_id(i as u32 + 1));
-        let primary: Vec<_> = (1..=12).collect();
-        let tags = drag.select(array, 0, &client, &primary, 36 << 9).unwrap();
-        assert_eq!(tags, (1..=14).collect::<Vec<_>>());
-        let selection = Selection {
-            tags,
-            ..Default::default()
-        };
-        assert!(selection.keeps_primary(&primary, array));
-        assert!(!selection.keeps_primary(&[2], array));
-        let attack = [id::TARGETED_ORDER_EXTENDED];
-        let packets = selection_orders(
-            &selection,
-            array,
-            &attack,
-            client.iter().flatten().map(|u| **u),
-        )
+fn a_box_over_part_of_a_wider_group_selects_that_part() {
+    // The box holds exactly the twelve SC:R already had selected, so it sends nothing, but the
+    // other eighteen of the group are outside the box.
+    let native: Vec<u32> = (1..=12).collect();
+    let selected = boxed(native.clone(), None)
+        .select(&native, false, CASUAL, is_building)
         .unwrap();
-        assert_eq!(
-            packets,
-            [
-                attack.to_vec(),
-                select(&[13, 14]),
-                attack.to_vec(),
-                select(&primary)
-            ]
-        );
-        slots[0].minor_unique_index = 1;
-        assert!(selection.keeps_primary(&primary[1..], array));
-        slots[0].minor_unique_index = 0;
-        slots[12].flingy.position.x = 110;
-        slots[13].flingy.position.y = 120;
-        slots[14].minor_unique_index = 0;
-    }
+    assert_eq!(selected, native);
+    let group: Vec<u32> = (1..=30).collect();
+    assert!(!same_units(&selected, &group));
+    // Over the whole group again, the group is what it selects.
+    let selected = boxed(group.clone(), None)
+        .select(&native, false, CASUAL, is_building)
+        .unwrap();
+    assert!(same_units(&selected, &group));
 }
 
 #[test]
-fn a_fresh_box_can_select_only_part_of_an_extended_group() {
-    assert_eq!(
-        box_selection(vec![], &[3], &[1, 2, 3], false, true, 12),
-        Some(vec![3])
-    );
-    let current: Vec<_> = (1..=24).collect();
-    for wide in [false, true] {
-        for n in [1, 8, 12, 16] {
-            let found = &current[..n];
-            assert_eq!(
-                box_selection(vec![], found, &current, false, wide, 48),
-                Some(found.to_vec())
-            );
-            assert_eq!(
-                box_selection(current.clone(), found, &current, false, wide, 48),
-                None
-            );
+fn a_target_dragged_over_units_selects_nothing_when_the_selection_box_cannot_be_read() {
+    let native: Vec<u32> = (1..=12).collect();
+    let target = |changed| {
+        BoxGesture {
+            selecting: None,
+            ..boxed((1..=20).collect(), None)
         }
-    }
+        .select(&native, changed, CASUAL, is_building)
+    };
+    assert_eq!(target(false), None);
+    assert_eq!(target(true).unwrap().len(), 20);
 }
 
 #[test]
-fn a_shift_drag_can_add_one_attacker_to_a_full_native_group() {
-    let current: Vec<_> = (1..=12).collect();
-    let selected = box_selection(current.clone(), &[13], &current, false, false, 48);
-    assert_eq!(selected, Some((1..=13).collect()));
+fn a_shift_box_adds_to_the_whole_group() {
+    let native: Vec<u32> = (1..=12).collect();
+    let group: Vec<u32> = (1..=30).collect();
+    // SC:R's twelve slots are full, so it selects nothing more itself.
+    let selected = boxed(vec![40, 41, 200], Some(group.clone()))
+        .select(&native, false, CASUAL, is_building)
+        .unwrap();
+    assert_eq!(selected, (1..=30).chain([40, 41]).collect::<Vec<_>>());
+    // From a small selection SC:R adds what it has room for, and the rest follow.
+    let selected = boxed((3..=20).collect(), Some(vec![1, 2]))
+        .select(&native, true, CASUAL, is_building)
+        .unwrap();
+    assert_eq!(selected, (1..=20).collect::<Vec<_>>());
+    // Shift over empty ground changes nothing.
+    let selected = boxed(vec![], Some(group.clone()))
+        .select(&native, false, CASUAL, is_building)
+        .unwrap();
+    assert!(same_units(&selected, &group));
+    // A selection of another kind is replaced, as SC:R replaces it.
+    let selected = boxed((1..=20).collect(), Some(vec![200, 201]))
+        .select(&native, true, CASUAL, is_building)
+        .unwrap();
+    assert_eq!(selected, (1..=20).collect::<Vec<_>>());
 }
 
 #[test]
-fn attackers_at_ultrawide_edges_receive_each_order_to_the_center() {
-    for (width, height) in [(3440.0, 714), (5120.0, 480)] {
-        let projection = Projection {
-            view: MapView {
-                left: 800,
-                top: 400,
-                width: 1706,
-                height,
-            },
-            width,
-            wide: true,
-        };
-        let center = projection.map_point(pos2(width / 2.0, 720.0));
-        for (x, dx) in [(0.0, -32), (width - 2.0, 32)] {
-            let pos = pos2(x, 720.0);
-            let map = projection.map_point(pos);
-            for kind in [unit::MARINE, unit::MUTALISK] {
-                let mut sprite: bw::Sprite = unsafe { std::mem::zeroed() };
-                let mut slots: [bw::Unit; 15] = unsafe { std::mem::zeroed() };
-                let array = unsafe { UnitArray::new(slots.as_mut_ptr(), slots.len()) };
-                for (i, slot) in slots.iter_mut().enumerate() {
-                    slot.flingy.sprite = &raw mut sprite;
-                    slot.unit_id = kind.0;
-                    slot.order = bw_dat::order::ATTACK_UNIT.0;
-                    slot.flingy.position = bw::Point {
-                        x: map.x as i16,
-                        y: map.y as i16,
-                    };
-                    if i + 1 < array.len() {
-                        slot.flingy.next = unsafe { array.ptr().add(i + 1).cast() };
-                    }
-                }
-                let enabled = 36 << 9;
-                let mut controls = Controls {
-                    enabled,
-                    ..Default::default()
-                };
-                for pressed in [true, false] {
-                    let hit = array.get_by_unique_id(1);
-                    let input = MapInput {
-                        array,
-                        hit,
-                        units: bw::unit::UnitIterator::new(hit),
-                        ..MapInput::empty()
-                    };
-                    controls.map_pointer(projection, pos, pressed, Modifiers::CTRL, input);
-                }
-                let Some(Action::Click(click)) = controls.pending.pop() else {
-                    panic!("missing click")
-                };
-                for slot in &mut slots {
-                    slot.flingy.position.x += dx;
-                    assert!(!projection.view.contains(&slot.flingy.position));
-                }
-                // The last member changed ownership between release and the next command.
-                slots[14].player = 1;
-                let array = unsafe { UnitArray::new(slots.as_mut_ptr(), slots.len()) };
-                let client = std::array::from_fn(|i| array.get_by_unique_id(i as u32 + 1));
-                let primary: Vec<_> = (1..=12).collect();
-                let tags = click
-                    .select(array, 0, &client, &primary, enabled, &mut None)
-                    .unwrap();
-                assert_eq!(tags, (1..=14).collect::<Vec<_>>());
-                let selection = Selection {
-                    tags,
-                    ..Default::default()
-                };
-                for op in [
-                    id::RIGHT_CLICK_EXTENDED,
-                    id::TARGETED_ORDER_EXTENDED,
-                    id::RIGHT_CLICK_EXTENDED,
-                ] {
-                    let mut command = vec![op];
-                    command.extend_from_slice(&(center.x as u16).to_le_bytes());
-                    command.extend_from_slice(&(center.y as u16).to_le_bytes());
-                    command.extend_from_slice(&0u32.to_le_bytes());
-                    command.extend_from_slice(&unit::NONE.0.to_le_bytes());
-                    if op == id::TARGETED_ORDER_EXTENDED {
-                        command.push(bw_dat::order::ATTACK_MOVE.0);
-                    }
-                    command.push(0);
-                    let packets = selection_orders(
-                        &selection,
-                        array,
-                        &command,
-                        client.iter().flatten().map(|u| **u),
-                    )
-                    .unwrap();
-                    assert_eq!(
-                        packets,
-                        [
-                            command.clone(),
-                            select(&[13, 14]),
-                            command,
-                            select(&primary)
-                        ]
-                    );
-                }
-            }
-        }
-    }
+fn a_box_over_buildings_groups_them_where_the_lobby_allows() {
+    let found = vec![200, 201, 202, 210];
+    let select = |enabled| boxed(found.clone(), None).select(&[201], true, enabled, is_building);
+    assert_eq!(select(CASUAL), Some(vec![201, 200, 202, 210]));
+    assert_eq!(select(36 << 9), Some(vec![201]));
+    let selected = boxed(vec![203], Some(vec![200, 201]))
+        .select(&[200], false, CASUAL, is_building)
+        .unwrap();
+    assert_eq!(selected, [200, 201, 203]);
 }
 
 #[test]
@@ -378,7 +357,7 @@ fn an_empty_group_leaves_the_order_with_the_game() {
 }
 
 #[test]
-fn a_clipped_group_gets_the_order_while_its_selection_is_in_flight() {
+fn a_group_gets_the_order_while_its_selection_is_in_flight() {
     let mut sprite: bw::Sprite = unsafe { std::mem::zeroed() };
     let mut slots: [bw::Unit; 4] = unsafe { std::mem::zeroed() };
     for slot in &mut slots {
@@ -387,52 +366,12 @@ fn a_clipped_group_gets_the_order_while_its_selection_is_in_flight() {
         slot.order = bw_dat::order::ATTACK_UNIT.0;
     }
     let array = unsafe { UnitArray::new(slots.as_mut_ptr(), slots.len()) };
-    let mut client = [None; 12];
-    client[0] = array.get_by_unique_id(3);
-    client[1] = array.get_by_unique_id(1);
-    let primary = [3, 1];
-    let click = |ctrl: bool| ClickSelection {
-        pos: pos2(1.0, 200.0),
-        time: Instant::now(),
-        hit: Some(3),
-        before: vec![4],
-        plain: !ctrl,
-        ctrl,
-        wide: true,
-        candidates: vec![(1, false), (2, false), (3, true)],
-    };
-    // A missed click can pick one member out of the group or select
-    // the visible stack when the game had nothing selected at all.
-    let mut single = click(false);
-    single.before = primary.to_vec();
-    assert_eq!(
-        single.select(array, 0, &client, &primary, 0, &mut None),
-        Some(vec![3])
-    );
-    let mut missed = click(true);
-    missed.before.clear();
-    assert_eq!(
-        missed.select(array, 0, &[None; 12], &[], 0, &mut None),
-        Some(vec![3, 1, 2])
-    );
-    let mut last = None;
-    assert_eq!(
-        click(false).select(array, 0, &client, &primary, 0, &mut last),
-        None
-    );
-    let tags = click(false)
-        .select(array, 0, &client, &primary, 0, &mut last)
-        .unwrap();
-    assert_eq!(tags, [3, 1, 2]);
-    assert_eq!(
-        click(true).select(array, 0, &client, &primary, 0, &mut None),
-        Some(tags.clone())
-    );
     let group = Selection {
-        tags,
+        tags: vec![3, 1, 2],
         ..Default::default()
     };
     let command = [id::RIGHT_CLICK_EXTENDED];
+    // The simulation still has the selection from before this one.
     let previous = array.get_by_unique_id(4).into_iter().map(|u| *u);
     assert_eq!(
         selection_orders(&group, array, &command, previous).unwrap(),
